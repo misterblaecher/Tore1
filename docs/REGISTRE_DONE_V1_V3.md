@@ -121,7 +121,7 @@ Date de mise à jour: 2026-02-23
   - **Deep links publics**: rebuild `DeepLinkRouter` uniquement.
   - **Source de vérité contrats backend**: `docs/MOBILE_BACKEND_CONTRACTS.md`.
   - **V3** est interne uniquement (bibliothèque d'implémentation via adapters), pas une surface de routes publiques.
-- Référence plan détaillé: `docs/APP_CONVERGENCE_MAP.md` (inventaire, routes audit, mismatch contrats, plan PR A/B/C).
+- Référence plan détaillé: `docs/archive/APP_CONVERGENCE_MAP.md` (historique) (inventaire, routes audit, mismatch contrats, plan PR A/B/C).
 
 ### Developer rules (convergence)
 - Ne jamais ajouter de nouveau screen user-visible sous `features/*` sans exposition via un adapter rebuild + `AppRoutes` rebuild.
