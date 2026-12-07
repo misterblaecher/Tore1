@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/config/remote_config.dart';
 import '../../core/network/network_state_provider.dart';
+import '../../theme/da.dart';
 
 class ToreNetworkBanner extends ConsumerWidget {
   const ToreNetworkBanner({super.key});
@@ -13,8 +14,8 @@ class ToreNetworkBanner extends ConsumerWidget {
     if (remoteMessage != null) {
       return _StatusBanner(
         icon: Icons.lock_clock_outlined,
-        background: Colors.amber.shade100,
-        border: Colors.amber.shade400,
+        background: const Color(0x26F0A93B),
+        border: DaColors.warning,
         text: remoteMessage,
       );
     }
@@ -26,8 +27,8 @@ class ToreNetworkBanner extends ConsumerWidget {
 
     return _StatusBanner(
       icon: isOffline ? Icons.cloud_off : Icons.wifi_tethering_error_rounded,
-      background: isOffline ? Colors.red.shade100 : Colors.orange.shade100,
-      border: isOffline ? Colors.red.shade300 : Colors.orange.shade300,
+      background: isOffline ? DaColors.redInk : const Color(0x26F0A93B),
+      border: isOffline ? DaColors.red : DaColors.warning,
       text: isOffline
           ? 'Hors ligne — mode lecture.'
           : 'Réseau instable — certaines données peuvent dater.',
@@ -68,9 +69,15 @@ class _StatusBanner extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Icon(icon),
-            const SizedBox(width: 8),
-            Expanded(child: Text(text)),
+            Icon(icon, color: border, size: 20),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                text,
+                style: const TextStyle(
+                    color: DaColors.text, fontWeight: FontWeight.w600),
+              ),
+            ),
             if (action != null) action!,
           ],
         ),

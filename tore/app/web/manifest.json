@@ -1,11 +1,12 @@
 {
-    "name": "mobile",
-    "short_name": "mobile",
+    "name": "TORÈ",
+    "short_name": "TORÈ",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#070708",
+    "theme_color": "#070708",
+    "description": "L'OS de la guindaille liégeoise : soirées, bars, structures et accès QR.",
+    "lang": "fr",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

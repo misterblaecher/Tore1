@@ -1,39 +1,42 @@
 import 'package:flutter/material.dart';
 
-/// TORÈ V1 — primitives + semantics
-/// Source de vérité: Design tokens TORÈ V1 (Night/Ruby/Gold/States)
+import 'da.dart';
+
+/// TORÈ — anciens tokens conservés pour compatibilité.
+/// Toutes les valeurs pointent vers la DA unique ([DaColors], [DaFonts]).
+/// Pour du nouveau code, utiliser directement `theme/da.dart`.
 class ToreColors {
-  // Neutres “Night”
-  static const ink0 = Color(0xFF070607);
-  static const ink1 = Color(0xFF0E0C0F);
-  static const ink2 = Color(0xFF151218);
-  static const ink3 = Color(0xFF1E1A22);
+  // Neutres « Night »
+  static const ink0 = DaColors.bg;
+  static const ink1 = DaColors.bgRaised;
+  static const ink2 = DaColors.surface;
+  static const ink3 = DaColors.surfaceHigh;
 
-  static const lineWeak = Color(0xFF2A2430);
+  static const lineWeak = DaColors.line;
 
-  static const text0 = Color(0xFFF6F1F6);
-  static const text1 = Color(0xFFCFC6D2);
-  static const text2 = Color(0xFF9A8FA0);
+  static const text0 = DaColors.text;
+  static const text1 = DaColors.textSoft;
+  static const text2 = DaColors.textMuted;
 
-  // Ruby
-  static const rubyCore = Color(0xFFCA005D);
-  static const rubyHot = Color(0xFFFF2A4D);
-  static const rubyDeep = Color(0xFF7A0037);
-  static const rubyGlow = Color(0xFFFF3B6A);
+  // Rouge braise (ex-« Ruby »)
+  static const rubyCore = DaColors.red;
+  static const rubyHot = DaColors.red;
+  static const rubyDeep = DaColors.redDeep;
+  static const rubyGlow = DaColors.redBright;
 
-  // Gold
-  static const goldCore = Color(0xFFF5C400);
-  static const goldDim = Color(0xFFC8A100);
-  static const goldInk = Color(0xFF2B2206);
+  // Or
+  static const goldCore = DaColors.gold;
+  static const goldDim = DaColors.goldDeep;
+  static const goldInk = DaColors.goldInk;
 
-  // States (terrain)
-  static const ok = Color(0xFF2ECC71);
-  static const warn = Color(0xFFFFB020);
-  static const bad = Color(0xFFFF3B30);
-  static const info = Color(0xFF59A8FF);
+  // États (terrain)
+  static const ok = DaColors.success;
+  static const warn = DaColors.warning;
+  static const bad = DaColors.danger;
+  static const info = DaColors.info;
 }
 
-/// Semantic tokens — “ce que les devs utilisent vraiment”
+/// Semantic tokens — « ce que les devs utilisent vraiment ».
 class ToreSemantic {
   // Surfaces
   static const bg = ToreColors.ink0;
@@ -61,9 +64,9 @@ class ToreSemantic {
 }
 
 class ToreRadii {
-  static const sm = 10.0;
-  static const md = 14.0;
-  static const lg = 18.0;
+  static const sm = DaRadii.sm;
+  static const md = DaRadii.md;
+  static const lg = DaRadii.lg;
 }
 
 class ToreStroke {
@@ -80,26 +83,27 @@ class ToreSpace {
   static const s6 = 24.0;
 }
 
-/// Typo scale
+/// Échelle typo (Barlow / Barlow Condensed).
 class ToreType {
-  static const uiFont = 'Inter';
-  static const monoFont = 'SpaceMono';
+  static const uiFont = DaFonts.body;
+  static const displayFont = DaFonts.display;
+  static const monoFont = DaFonts.body;
 
   static const h1 = TextStyle(
-      fontFamily: uiFont,
-      fontSize: 28,
-      height: 32 / 28,
-      fontWeight: FontWeight.w700);
+      fontFamily: displayFont,
+      fontSize: 30,
+      height: 34 / 30,
+      fontWeight: FontWeight.w800);
   static const h2 = TextStyle(
-      fontFamily: uiFont,
-      fontSize: 22,
-      height: 28 / 22,
+      fontFamily: displayFont,
+      fontSize: 24,
+      height: 28 / 24,
       fontWeight: FontWeight.w700);
   static const h3 = TextStyle(
-      fontFamily: uiFont,
-      fontSize: 18,
-      height: 24 / 18,
-      fontWeight: FontWeight.w600);
+      fontFamily: displayFont,
+      fontSize: 20,
+      height: 24 / 20,
+      fontWeight: FontWeight.w700);
 
   static const body = TextStyle(
       fontFamily: uiFont,
@@ -113,9 +117,9 @@ class ToreType {
       fontWeight: FontWeight.w500);
 
   static const monoMetric = TextStyle(
-      fontFamily: monoFont,
-      fontSize: 16,
-      height: 20 / 16,
-      fontWeight: FontWeight.w600);
-  // mono.big: pour compteurs (40–64) -> à utiliser au cas par cas
+      fontFamily: displayFont,
+      fontSize: 18,
+      height: 20 / 18,
+      fontWeight: FontWeight.w700,
+      fontFeatures: [FontFeature.tabularFigures()]);
 }

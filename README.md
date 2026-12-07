@@ -1,5 +1,19 @@
 # TORÈ — Release Pack (prod-ready)
 
+## Structure du dépôt
+
+| Dossier | Rôle |
+|---|---|
+| `tore-backend/` | API FastAPI — source de vérité (règles, permissions, états) |
+| `tore/app/` | App mobile Flutter (USER + ORGA) |
+| `tore-portal/` | Portail web ops / admin / staff |
+| `tore_site/` | Site public (vitrine, pages événements) |
+| `tore-background/` | Assets et démos du fond animé |
+| `scripts/` | Bootstrap, seeds, smoke tests, vérifs release |
+| `docs/` | Docs techniques et process de release |
+| `docs/product/` | Spécification produit, écrans, roadmaps UI |
+| `docs/archive/` | Anciens plans et inventaires (ne plus suivre) |
+
 ## Variables d'environnement
 
 ### Backend (`tore-backend`)

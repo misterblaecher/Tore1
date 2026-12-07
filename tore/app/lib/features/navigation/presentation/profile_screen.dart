@@ -1,49 +1,48 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/auth/providers.dart';
+import '../../../theme/da.dart';
 import '../../../ui/app_design_system.dart';
+import '../../../ui/da/da_widgets.dart';
+import '../../community/presentation/community_screen.dart';
 import '../../community/presentation/orga_detail_screen.dart';
 import '../../profile/data/profile_repository.dart';
 import '../../profile/domain/profile_models.dart';
 import '../../profile/presentation/profile_providers.dart';
 import '../../../shared/widgets/require_auth_sheet.dart';
 
+/// Onglet « Profil » (maquette UI profil V2).
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(authSessionProvider);
-    if (session.isGuest) return const _GuestProfile();
-    if (!session.isAuthed) {
-      return _SessionExpiredProfile(message: session.message);
-    }
-
-    final profileAsync = ref.watch(ownerProfileProvider);
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Profil TORÈ'),
-        actions: [
-          IconButton(
-            tooltip: 'Actualiser',
-            onPressed: () => _refresh(ref),
-            icon: const Icon(Icons.refresh),
-          ),
-        ],
-      ),
-      backgroundColor: AppColors.backgroundPrimary,
-      body: SolarBackground(
-        child: profileAsync.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (error, _) => _ProfileError(
-            error: error,
-            onRetry: () => _refresh(ref),
-          ),
-          data: (result) => _OwnerProfileBody(result: result),
+    final Widget body;
+    if (session.isGuest) {
+      body = const _GuestProfile();
+    } else if (!session.isAuthed) {
+      body = _SessionExpiredProfile(message: session.message);
+    } else {
+      final profileAsync = ref.watch(ownerProfileProvider);
+      body = profileAsync.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (error, _) => _ProfileError(
+          error: error,
+          onRetry: () => _refresh(ref),
         ),
-      ),
+        data: (result) => _OwnerProfileBody(result: result),
+      );
+    }
+    // Poussé comme une page (hors onglet) : on garde une barre de retour.
+    final canPop = Navigator.of(context).canPop();
+    return Scaffold(
+      backgroundColor: DaColors.bg,
+      appBar: canPop ? AppBar(title: const Text('PROFIL')) : null,
+      body: body,
     );
   }
 
@@ -59,39 +58,41 @@ class _GuestProfile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Profil')),
-      backgroundColor: AppColors.backgroundPrimary,
-      body: SolarBackground(
-        child: ListView(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          children: [
-            ToreCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const ToreSectionHeader('Mode invité'),
-                  const Text(
-                    'Tu peux découvrir les événements et profils publics. Connecte-toi pour créer et modifier ton profil TORÈ.',
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  ToreButton.primary(
-                    label: 'Se connecter',
-                    icon: Icons.login,
-                    onPressed: () => RequireAuthSheet.show(context),
-                  ),
-                ],
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+      children: [
+        const DaScreenTitle('PROFIL'),
+        const SizedBox(height: 18),
+        DaCard(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            children: [
+              const DaAvatar(name: '?', size: 92, glow: true),
+              const SizedBox(height: 14),
+              Text('Mode invité',
+                  style: DaText.cardTitle.copyWith(fontSize: 24)),
+              const SizedBox(height: 6),
+              const Text(
+                'Tu peux découvrir les soirées et les profils publics. Connecte-toi pour créer et modifier ton profil TORÈ.',
+                textAlign: TextAlign.center,
+                style: DaText.meta,
               ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            ToreButton.secondary(
-              label: 'Quitter le mode invité',
-              icon: Icons.logout,
-              onPressed: () => ref.read(authSessionProvider.notifier).logout(),
-            ),
-          ],
+              const SizedBox(height: 18),
+              ToreButton.primary(
+                label: 'Se connecter',
+                icon: Icons.login,
+                onPressed: () => RequireAuthSheet.show(context),
+              ),
+            ],
+          ),
         ),
-      ),
+        const SizedBox(height: 14),
+        ToreButton.secondary(
+          label: 'Quitter le mode invité',
+          icon: Icons.logout,
+          onPressed: () => ref.read(authSessionProvider.notifier).logout(),
+        ),
+      ],
     );
   }
 }
@@ -103,29 +104,16 @@ class _SessionExpiredProfile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Profil')),
-      backgroundColor: AppColors.backgroundPrimary,
-      body: SolarBackground(
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            child: ToreCard(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.lock_clock_outlined, size: 42),
-                  const SizedBox(height: AppSpacing.sm),
-                  Text(message ?? 'Ta session a expiré.'),
-                  const SizedBox(height: AppSpacing.md),
-                  ToreButton.primary(
-                    label: 'Se reconnecter',
-                    icon: Icons.login,
-                    onPressed: () => RequireAuthSheet.show(context),
-                  ),
-                ],
-              ),
-            ),
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: DaEmptyState(
+          icon: Icons.lock_clock_outlined,
+          title: message ?? 'Ta session a expiré.',
+          action: ToreButton.primary(
+            label: 'Se reconnecter',
+            icon: Icons.login,
+            onPressed: () => RequireAuthSheet.show(context),
           ),
         ),
       ),
@@ -144,20 +132,13 @@ class _ProfileError extends StatelessWidget {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.md),
-        child: ToreCard(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.cloud_off_outlined, size: 42),
-              const SizedBox(height: AppSpacing.sm),
-              const Text('Profil indisponible pour le moment.'),
-              const SizedBox(height: AppSpacing.md),
-              ToreButton.secondary(
-                label: 'Réessayer',
-                icon: Icons.refresh,
-                onPressed: onRetry,
-              ),
-            ],
+        child: DaEmptyState(
+          icon: Icons.cloud_off_outlined,
+          title: 'Profil indisponible pour le moment.',
+          action: ToreButton.secondary(
+            label: 'Réessayer',
+            icon: Icons.refresh,
+            onPressed: onRetry,
           ),
         ),
       ),
@@ -175,70 +156,99 @@ class _OwnerProfileBody extends ConsumerWidget {
     final profile = result.profile;
     final affiliations = ref.watch(affiliationsProvider);
     final capabilities = ref.watch(effectiveCapabilitiesProvider);
+    final historyVisible = profile.privacy?.eventHistoryOptIn == true;
     return RefreshIndicator(
       onRefresh: () async {
         ProfileScreen._refresh(ref);
         await ref.read(ownerProfileProvider.future);
       },
       child: ListView(
-        padding: const EdgeInsets.all(AppSpacing.md),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
         children: [
           if (result.isFromCache)
             _OfflineCacheNotice(cachedAt: result.cachedAt),
-          _IdentityCard(profile: profile),
+          _IdentityHeader(profile: profile),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: DaButton.ghost(
+                  label: 'Modifier',
+                  icon: Icons.edit_outlined,
+                  onPressed: () => _editProfile(context, ref, profile),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: DaButton.ghost(
+                  label: 'Aperçu',
+                  icon: Icons.visibility_outlined,
+                  onPressed: () => _previewProfile(context, ref),
+                ),
+              ),
+            ],
+          ),
           if (profile.isMinimal) ...[
-            const SizedBox(height: AppSpacing.md),
+            const SizedBox(height: 14),
             const _MinimalProfileNotice(),
           ],
-          const SizedBox(height: AppSpacing.md),
-          _ProfileActions(profile: profile),
-          const SizedBox(height: AppSpacing.lg),
-          const ToreSectionHeader('Affiliations'),
+          const SizedBox(height: 16),
+          _StatsRow(
+            affiliations: affiliations.valueOrNull
+                    ?.where((a) => a.status.toUpperCase() == 'ACTIVE')
+                    .length ??
+                0,
+            events: historyVisible ? profile.eventHistory.length : null,
+            memberSince: _yearOf(profile.createdAt),
+          ),
+          const SizedBox(height: 24),
+          DaSectionHeader(
+            'MES AFFILIATIONS',
+            actionLabel: 'Explorer',
+            onAction: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const CommunityScreen()),
+            ),
+          ),
           affiliations.when(
-            loading: () => const ToreCard(
-                child: Center(child: CircularProgressIndicator())),
-            error: (_, __) => const ToreCard(
+            loading: () => const SizedBox(
+                height: 72,
+                child: DaCard(child: Center(child: LinearProgressIndicator()))),
+            error: (_, __) => const DaCard(
                 child: Text('Affiliations temporairement indisponibles.')),
             data: (items) => _AffiliationsList(items: items),
           ),
-          const SizedBox(height: AppSpacing.lg),
-          const ToreSectionHeader('Rôles et accès'),
+          if (historyVisible) ...[
+            const SizedBox(height: 24),
+            const DaSectionHeader('MES DERNIERS ÉVÉNEMENTS'),
+            _EventHistory(events: profile.eventHistory),
+          ],
+          const SizedBox(height: 24),
+          const DaSectionHeader('CONFIDENTIALITÉ & VISIBILITÉ'),
+          _PrivacyCard(profile: profile),
+          const SizedBox(height: 24),
+          const DaSectionHeader('Rôles et accès'),
           capabilities.when(
-            loading: () => const ToreCard(
-                child: Center(child: CircularProgressIndicator())),
-            error: (_, __) => const ToreCard(
+            loading: () => const SizedBox(
+                height: 72,
+                child: DaCard(child: Center(child: LinearProgressIndicator()))),
+            error: (_, __) => const DaCard(
                 child: Text('Les accès ne peuvent pas être vérifiés.')),
             data: (value) => _CapabilitiesCard(capabilities: value),
           ),
-          if (profile.privacy?.eventHistoryOptIn == true) ...[
-            const SizedBox(height: AppSpacing.lg),
-            const ToreSectionHeader('Historique d’événements'),
-            ToreCard(
-              child: profile.eventHistory.isEmpty
-                  ? const Text('Aucun événement visible dans ton historique.')
-                  : Column(
-                      children: profile.eventHistory
-                          .map((event) => ListTile(
-                                contentPadding: EdgeInsets.zero,
-                                leading: const Icon(Icons.event_outlined),
-                                title: Text((event['name'] ?? '').toString()),
-                              ))
-                          .toList(),
-                    ),
-            ),
-          ],
-          const SizedBox(height: AppSpacing.lg),
-          const ToreSectionHeader('Compte'),
-          ToreCard(
-            child: ToreButton.secondary(
-              label: 'Déconnexion',
-              icon: Icons.logout,
-              onPressed: () => ref.read(authSessionProvider.notifier).logout(),
-            ),
+          const SizedBox(height: 24),
+          ToreButton.secondary(
+            label: 'Déconnexion',
+            icon: Icons.logout,
+            onPressed: () => ref.read(authSessionProvider.notifier).logout(),
           ),
         ],
       ),
     );
+  }
+
+  static String? _yearOf(String? iso) {
+    final date = iso == null ? null : DateTime.tryParse(iso);
+    return date?.year.toString();
   }
 }
 
@@ -256,65 +266,158 @@ class _OfflineCacheNotice extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: AppSpacing.md),
       padding: const EdgeInsets.all(AppSpacing.sm),
       decoration: BoxDecoration(
-        color: AppColors.warning.withValues(alpha: 0.12),
+        color: DaColors.warning.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(AppRadii.sm),
+        border: Border.all(color: DaColors.warning.withValues(alpha: 0.4)),
       ),
       child: Text(
         age == null
             ? 'Mode hors ligne · copie privée en cache'
             : 'Mode hors ligne · cache privé âgé de $age min',
+        style: DaText.meta.copyWith(color: DaColors.text),
       ),
     );
   }
 }
 
-class _IdentityCard extends StatelessWidget {
-  const _IdentityCard({required this.profile});
+/// Avatar à halo rouge + nom + ville / pseudo + bio.
+class _IdentityHeader extends ConsumerWidget {
+  const _IdentityHeader({required this.profile});
 
   final ToreProfile profile;
 
   @override
-  Widget build(BuildContext context) {
-    final initial = profile.displayName.trim().isEmpty
-        ? 'T'
-        : profile.displayName.trim()[0].toUpperCase();
-    return ToreCard(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          CircleAvatar(
-            radius: 36,
-            backgroundImage: profile.avatarUrl?.isNotEmpty == true
-                ? NetworkImage(profile.avatarUrl!)
-                : null,
-            child: profile.avatarUrl?.isNotEmpty == true ? null : Text(initial),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                    profile.displayName.isEmpty
-                        ? 'Profil minimal'
-                        : profile.displayName,
-                    style: Theme.of(context).textTheme.titleLarge),
-                if (profile.username?.isNotEmpty == true)
-                  Text('@${profile.username}', style: AppTextStyles.muted),
-                if (profile.city?.isNotEmpty == true)
-                  Padding(
-                    padding: const EdgeInsets.only(top: AppSpacing.xs),
-                    child: Text(profile.city!, style: AppTextStyles.muted),
-                  ),
-                if (profile.bio.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: AppSpacing.sm),
-                    child: Text(profile.bio),
-                  ),
-              ],
+  Widget build(BuildContext context, WidgetRef ref) {
+    final name =
+        profile.displayName.isEmpty ? 'Profil minimal' : profile.displayName;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Stack(
+          clipBehavior: Clip.none,
+          children: [
+            DaAvatar(
+              name: profile.displayName,
+              imageUrl: profile.avatarUrl,
+              size: 104,
+              glow: true,
             ),
+            Positioned(
+              right: -2,
+              bottom: -2,
+              child: Material(
+                color: DaColors.bgRaised,
+                shape: const CircleBorder(
+                    side: BorderSide(color: DaColors.goldDeep)),
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: () => _editProfile(context, ref, profile),
+                  child: const Padding(
+                    padding: EdgeInsets.all(8),
+                    child: Icon(Icons.edit_outlined,
+                        size: 18, color: DaColors.gold),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(width: 18),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                name,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: DaText.screenTitle.copyWith(fontSize: 30),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  if (profile.city?.isNotEmpty == true)
+                    DaTag(label: profile.city!, icon: Icons.place_outlined),
+                  if (profile.username?.isNotEmpty == true)
+                    InkWell(
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: () async {
+                        await Clipboard.setData(
+                            ClipboardData(text: '@${profile.username}'));
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Pseudo copié.')));
+                        }
+                      },
+                      child: DaTag(
+                          label: '@${profile.username}',
+                          icon: Icons.copy_rounded),
+                    ),
+                ],
+              ),
+              if (profile.bio.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Text(profile.bio, style: DaText.body),
+              ],
+            ],
           ),
-        ],
+        ),
+      ],
+    );
+  }
+}
+
+class _StatsRow extends StatelessWidget {
+  const _StatsRow({
+    required this.affiliations,
+    required this.events,
+    required this.memberSince,
+  });
+
+  final int affiliations;
+  final int? events;
+  final String? memberSince;
+
+  @override
+  Widget build(BuildContext context) {
+    final stats = <(IconData, String, String)>[
+      (Icons.shield_outlined, '$affiliations', 'AFFILIATIONS'),
+      if (events != null)
+        (Icons.confirmation_number_outlined, '$events', 'ÉVÉNEMENTS'),
+      if (memberSince != null)
+        (Icons.local_fire_department_outlined, memberSince!, 'SUR TORÈ DEPUIS'),
+    ];
+    return DaCard(
+      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 6),
+      child: IntrinsicHeight(
+        child: Row(
+          children: [
+            for (var i = 0; i < stats.length; i++) ...[
+              if (i > 0) const VerticalDivider(width: 1),
+              Expanded(
+                child: Column(
+                  children: [
+                    Icon(stats[i].$1, color: DaColors.gold, size: 24),
+                    const SizedBox(height: 6),
+                    Text(stats[i].$2, style: DaText.metric.copyWith(
+                        color: DaColors.text, fontSize: 28)),
+                    const SizedBox(height: 4),
+                    Text(
+                      stats[i].$3,
+                      textAlign: TextAlign.center,
+                      style: DaText.small.copyWith(
+                          color: DaColors.textSoft,
+                          letterSpacing: 0.6,
+                          fontWeight: FontWeight.w600),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -324,10 +427,10 @@ class _MinimalProfileNotice extends StatelessWidget {
   const _MinimalProfileNotice();
 
   @override
-  Widget build(BuildContext context) => const ToreCard(
+  Widget build(BuildContext context) => const DaCard(
         child: Row(
           children: [
-            Icon(Icons.info_outline),
+            Icon(Icons.info_outline, color: DaColors.gold),
             SizedBox(width: AppSpacing.sm),
             Expanded(
                 child: Text(
@@ -337,146 +440,99 @@ class _MinimalProfileNotice extends StatelessWidget {
       );
 }
 
-class _ProfileActions extends ConsumerWidget {
-  const _ProfileActions({required this.profile});
+class _EventHistory extends StatelessWidget {
+  const _EventHistory({required this.events});
+
+  final List<Map<String, dynamic>> events;
+
+  @override
+  Widget build(BuildContext context) {
+    if (events.isEmpty) {
+      return const DaCard(
+          child: Text('Aucun événement visible dans ton historique.'));
+    }
+    return SizedBox(
+      height: 96,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: events.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 10),
+        itemBuilder: (_, index) => Container(
+          width: 170,
+          padding: const EdgeInsets.all(12),
+          decoration: DaDecor.card(),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(Icons.event_outlined, color: DaColors.gold, size: 20),
+              const Spacer(),
+              Text(
+                (events[index]['name'] ?? '').toString(),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: DaText.body.copyWith(fontWeight: FontWeight.w700),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Réglages de visibilité (lecture) ; tap = dialogue de confidentialité.
+class _PrivacyCard extends ConsumerWidget {
+  const _PrivacyCard({required this.profile});
 
   final ToreProfile profile;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return ToreCard(
+    final privacy = profile.privacy;
+    if (privacy == null) {
+      return const DaCard(
+          child: Text('Réglages de confidentialité indisponibles.'));
+    }
+    final rows = <(IconData, String, String)>[
+      (Icons.person_outline, 'Profil', _visibilityLabel(privacy.profile)),
+      (Icons.photo_camera_outlined, 'Photo', _visibilityLabel(privacy.photo)),
+      (Icons.notes_outlined, 'Bio', _visibilityLabel(privacy.bio)),
+      (
+        Icons.shield_outlined,
+        'Affiliations',
+        _visibilityLabel(privacy.affiliations)
+      ),
+      (
+        Icons.history,
+        'Historique d’événements',
+        privacy.eventHistoryOptIn ? 'Activé' : 'Désactivé'
+      ),
+    ];
+    return Container(
+      decoration: DaDecor.card(),
+      clipBehavior: Clip.antiAlias,
       child: Column(
         children: [
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.edit_outlined),
-            title: const Text('Modifier mon profil'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => _edit(context, ref),
-          ),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.visibility_outlined),
-            title: const Text('Confidentialité'),
-            subtitle: Text(_visibilityLabel(
-                profile.privacy?.profile ?? ProfileVisibility.private)),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => _privacy(context, ref),
-          ),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.preview_outlined),
-            title: const Text('Aperçu de mon profil'),
-            subtitle: const Text('Visiteur, utilisateur TORÈ ou propriétaire'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => _preview(context, ref),
-          ),
+          for (var i = 0; i < rows.length; i++) ...[
+            if (i > 0) const Divider(height: 1, indent: 52),
+            ListTile(
+              leading: Icon(rows[i].$1, color: DaColors.textSoft),
+              title: Text(rows[i].$2,
+                  style: DaText.body.copyWith(fontWeight: FontWeight.w600)),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(rows[i].$3, style: DaText.meta),
+                  const SizedBox(width: 4),
+                  const Icon(Icons.chevron_right, color: DaColors.textMuted),
+                ],
+              ),
+              onTap: () => _editPrivacy(context, ref, profile),
+            ),
+          ],
         ],
       ),
     );
-  }
-
-  Future<void> _edit(BuildContext context, WidgetRef ref) async {
-    final values = await showDialog<Map<String, String>>(
-      context: context,
-      builder: (_) => _EditProfileDialog(profile: profile),
-    );
-    if (values == null || !context.mounted) return;
-    try {
-      await ref.read(profileRepositoryProvider).patchProfile(
-            username: values['username'],
-            displayName: values['display_name'],
-            avatarUrl: values['avatar_url'],
-            oripeaux: values['oripeaux'],
-            bio: values['bio'],
-            city: values['city'],
-          );
-      ProfileScreen._refresh(ref);
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Profil enregistré sur TORÈ.')));
-      }
-    } on DioException catch (error) {
-      if (!context.mounted) return;
-      final conflict = error.response?.statusCode == 409;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(conflict
-              ? 'Ce pseudo est déjà utilisé.'
-              : 'Impossible d’enregistrer le profil.')));
-    } catch (_) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Impossible d’enregistrer le profil.')));
-      }
-    }
-  }
-
-  Future<void> _privacy(BuildContext context, WidgetRef ref) async {
-    final current = profile.privacy;
-    if (current == null) return;
-    final values = await showDialog<Map<String, dynamic>>(
-      context: context,
-      builder: (_) => _PrivacyDialog(privacy: current),
-    );
-    if (values == null || !context.mounted) return;
-    try {
-      await ref.read(profileRepositoryProvider).patchPrivacy(values);
-      ProfileScreen._refresh(ref);
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Confidentialité enregistrée sur TORÈ.')));
-      }
-    } catch (_) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Impossible d’enregistrer la confidentialité.')));
-      }
-    }
-  }
-
-  Future<void> _preview(BuildContext context, WidgetRef ref) async {
-    final selected = await showModalBottomSheet<String>(
-      context: context,
-      builder: (_) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const ListTile(title: Text('Voir mon profil comme…')),
-            ListTile(
-                leading: const Icon(Icons.public),
-                title: const Text('Visiteur public'),
-                onTap: () => Navigator.pop(context, 'PUBLIC')),
-            ListTile(
-                leading: const Icon(Icons.people_outline),
-                title: const Text('Utilisateur TORÈ connecté'),
-                onTap: () => Navigator.pop(context, 'TORE_USER')),
-            ListTile(
-                leading: const Icon(Icons.person_outline),
-                title: const Text('Propriétaire'),
-                onTap: () => Navigator.pop(context, 'OWNER')),
-          ],
-        ),
-      ),
-    );
-    if (selected == null || !context.mounted) return;
-    showDialog<void>(
-      context: context,
-      builder: (_) => _PreviewDialog(
-        future: ref.read(profileRepositoryProvider).preview(selected),
-        contextLabel: selected,
-      ),
-    );
-  }
-
-  String _visibilityLabel(ProfileVisibility value) {
-    switch (value) {
-      case ProfileVisibility.public:
-        return 'Public';
-      case ProfileVisibility.toreUsers:
-        return 'Utilisateurs TORÈ';
-      case ProfileVisibility.private:
-        return 'Privé';
-    }
   }
 }
 
@@ -488,24 +544,32 @@ class _AffiliationsList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (items.isEmpty) {
-      return const ToreCard(
+      return const DaCard(
           child: Text('Aucune affiliation validée ou en attente.'));
     }
     return Column(
       children: items
           .map((item) => Padding(
-                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                child: ToreCard(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Container(
+                  decoration: DaDecor.card(),
+                  clipBehavior: Clip.antiAlias,
                   child: ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: Icon(_statusIcon(item.status),
-                        color: _statusColor(item.status)),
-                    title: Text(item.structure.name),
+                    contentPadding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                    leading: DaAvatar(
+                      name: item.structure.name,
+                      size: 46,
+                      ringColor: _statusColor(item.status),
+                    ),
+                    title: Text(item.structure.name,
+                        style:
+                            DaText.body.copyWith(fontWeight: FontWeight.w700)),
                     subtitle: Text([
                       item.role,
                       _statusLabel(item.status),
                       if (item.mandate?.isNotEmpty == true) item.mandate!,
-                      _visibilityLabel(item.visibility),
+                      _rawVisibility(item.visibility),
                     ].join(' · ')),
                     trailing: item.structure.id > 0
                         ? const Icon(Icons.chevron_right)
@@ -537,31 +601,18 @@ class _AffiliationsList extends StatelessWidget {
     }
   }
 
-  static IconData _statusIcon(String status) {
-    switch (status.toUpperCase()) {
-      case 'ACTIVE':
-        return Icons.verified_outlined;
-      case 'PENDING':
-        return Icons.schedule;
-      case 'ENDED':
-        return Icons.history;
-      default:
-        return Icons.block_outlined;
-    }
-  }
-
   static Color _statusColor(String status) {
     switch (status.toUpperCase()) {
       case 'ACTIVE':
-        return AppColors.success;
+        return DaColors.gold;
       case 'PENDING':
-        return AppColors.warning;
+        return DaColors.warning;
       default:
-        return Colors.white54;
+        return DaColors.lineStrong;
     }
   }
 
-  static String _visibilityLabel(ProfileVisibility value) =>
+  static String _rawVisibility(ProfileVisibility value) =>
       profileVisibilityToJson(value).replaceAll('_', ' ');
 }
 
@@ -581,17 +632,131 @@ class _CapabilitiesCard extends StatelessWidget {
       ...capabilities.bars
           .map((item) => '${item['role']} · bar ${item['bar_id']}'),
     }.where((item) => item != 'USER').toList();
-    return ToreCard(
+    return DaCard(
       child: labels.isEmpty
           ? const Text(
-              'Aucun rôle opérationnel. Ton compte reste utilisateur TORÈ.')
+              'Aucun rôle opérationnel. Ton compte reste utilisateur TORÈ.',
+              style: DaText.meta)
           : Wrap(
               spacing: AppSpacing.xs,
               runSpacing: AppSpacing.xs,
-              children:
-                  labels.map((label) => Chip(label: Text(label))).toList(),
+              children: labels
+                  .map((label) => DaTag(
+                      label: label,
+                      icon: Icons.verified_outlined,
+                      color: DaColors.goldBright))
+                  .toList(),
             ),
     );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Actions profil (logique inchangée, déplacée hors des widgets)
+// ---------------------------------------------------------------------------
+
+Future<void> _editProfile(
+    BuildContext context, WidgetRef ref, ToreProfile profile) async {
+  final values = await showDialog<Map<String, String>>(
+    context: context,
+    builder: (_) => _EditProfileDialog(profile: profile),
+  );
+  if (values == null || !context.mounted) return;
+  try {
+    await ref.read(profileRepositoryProvider).patchProfile(
+          username: values['username'],
+          displayName: values['display_name'],
+          avatarUrl: values['avatar_url'],
+          oripeaux: values['oripeaux'],
+          bio: values['bio'],
+          city: values['city'],
+        );
+    ProfileScreen._refresh(ref);
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Profil enregistré sur TORÈ.')));
+    }
+  } on DioException catch (error) {
+    if (!context.mounted) return;
+    final conflict = error.response?.statusCode == 409;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(conflict
+            ? 'Ce pseudo est déjà utilisé.'
+            : 'Impossible d’enregistrer le profil.')));
+  } catch (_) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Impossible d’enregistrer le profil.')));
+    }
+  }
+}
+
+Future<void> _editPrivacy(
+    BuildContext context, WidgetRef ref, ToreProfile profile) async {
+  final current = profile.privacy;
+  if (current == null) return;
+  final values = await showDialog<Map<String, dynamic>>(
+    context: context,
+    builder: (_) => _PrivacyDialog(privacy: current),
+  );
+  if (values == null || !context.mounted) return;
+  try {
+    await ref.read(profileRepositoryProvider).patchPrivacy(values);
+    ProfileScreen._refresh(ref);
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Confidentialité enregistrée sur TORÈ.')));
+    }
+  } catch (_) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Impossible d’enregistrer la confidentialité.')));
+    }
+  }
+}
+
+Future<void> _previewProfile(BuildContext context, WidgetRef ref) async {
+  final selected = await showModalBottomSheet<String>(
+    context: context,
+    builder: (_) => SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const ListTile(title: Text('Voir mon profil comme…')),
+          ListTile(
+              leading: const Icon(Icons.public),
+              title: const Text('Visiteur public'),
+              onTap: () => Navigator.pop(context, 'PUBLIC')),
+          ListTile(
+              leading: const Icon(Icons.people_outline),
+              title: const Text('Utilisateur TORÈ connecté'),
+              onTap: () => Navigator.pop(context, 'TORE_USER')),
+          ListTile(
+              leading: const Icon(Icons.person_outline),
+              title: const Text('Propriétaire'),
+              onTap: () => Navigator.pop(context, 'OWNER')),
+        ],
+      ),
+    ),
+  );
+  if (selected == null || !context.mounted) return;
+  showDialog<void>(
+    context: context,
+    builder: (_) => _PreviewDialog(
+      future: ref.read(profileRepositoryProvider).preview(selected),
+      contextLabel: selected,
+    ),
+  );
+}
+
+String _visibilityLabel(ProfileVisibility value) {
+  switch (value) {
+    case ProfileVisibility.public:
+      return 'Public';
+    case ProfileVisibility.toreUsers:
+      return 'Utilisateurs TORÈ';
+    case ProfileVisibility.private:
+      return 'Privé';
   }
 }
 
