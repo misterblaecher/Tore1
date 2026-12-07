@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'da.dart';
 import 'tokens.dart';
 
 enum ToreThemeMode { ritual, ops, admin }
@@ -25,22 +26,5 @@ class ToreTheme {
   Color get authority => ToreSemantic.accentAuthority;
 }
 
-/// Provide via Riverpod / InheritedWidget selon ton archi.
-/// Ici juste un ThemeData prêt à brancher.
-ThemeData buildToreThemeData(ToreThemeMode mode) {
-  final base = ThemeData.dark(useMaterial3: true);
-  return base.copyWith(
-    scaffoldBackgroundColor: ToreSemantic.bg,
-    colorScheme: base.colorScheme.copyWith(
-      primary: ToreSemantic.accentPrimary,
-      secondary: ToreSemantic.accentAuthority,
-      surface: ToreSemantic.surfaceBase,
-      error: ToreSemantic.danger,
-    ),
-    dividerColor: ToreSemantic.divider,
-    textTheme: base.textTheme.apply(
-      bodyColor: ToreSemantic.textPrimary,
-      displayColor: ToreSemantic.textPrimary,
-    ),
-  );
-}
+/// ThemeData unique de la DA (le mode ne change que les effets).
+ThemeData buildToreThemeData(ToreThemeMode mode) => DaTheme.build();

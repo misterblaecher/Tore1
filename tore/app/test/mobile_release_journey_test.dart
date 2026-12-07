@@ -123,7 +123,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     navigator.pop();
     await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(find.widgetWithText(NavigationDestination, 'Profil'));
+    await tester.tap(find.byKey(const ValueKey('nav-profil')));
     await tester.pump();
     expect(find.byType(ProfileScreen), findsOneWidget);
     expect(find.text('Mode invité'), findsOneWidget);

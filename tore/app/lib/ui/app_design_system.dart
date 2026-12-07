@@ -1,46 +1,29 @@
 import 'package:flutter/material.dart';
 
-class AppColors {
-  static const accent = Color(0xFFF4B400);
-  static const accentSoft = Color(0x33F4B400);
-  static const surface = Color(0xFF14141C);
-  static const cardBorder = Color(0x40F4B400);
-  static const success = Color(0xFF5ED8A6);
-  static const warning = Color(0xFFF1B34A);
+import '../theme/da.dart';
 
-  // Solar Brutalism
-  static const backgroundPrimary = Color(0xFF08080C);
-  static const accentGold = Color(0xFFF4B400);
-  static const accentRed = Color(0xFFD72638);
-  static const accentAmber = Color(0xFFFF6A00);
+/// Couche de compatibilité : les écrans existants utilisent ces classes.
+/// Toutes les valeurs pointent vers la DA unique (`theme/da.dart`).
+class AppColors {
+  static const accent = DaColors.gold;
+  static const accentSoft = Color(0x33E2AC4E);
+  static const surface = DaColors.surface;
+  static const cardBorder = DaColors.line;
+  static const success = DaColors.success;
+  static const warning = DaColors.warning;
+
+  static const backgroundPrimary = DaColors.bg;
+  static const accentGold = DaColors.gold;
+  static const accentRed = DaColors.red;
+  static const accentAmber = DaColors.warning;
   static const solarBackground = backgroundPrimary;
   static const solarGold = accentGold;
   static const solarRed = accentRed;
-  static const solarRedSoft = Color(0x33E0442F);
-  static BoxDecoration get solarCardDecoration => BoxDecoration(
-        color: surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: accentGold.withValues(alpha: 0.22), width: 1),
-        boxShadow: [
-          BoxShadow(
-              color: accentGold.withValues(alpha: 0.12),
-              blurRadius: 20,
-              spreadRadius: 0.3),
-        ],
-      );
+  static const solarRedSoft = Color(0x40E0243C);
 
-  static BoxDecoration get solarHaloBackground => const BoxDecoration(
-        gradient: RadialGradient(
-          center: Alignment(0, -0.8),
-          radius: 1.2,
-          colors: [
-            Color(0x2AF4B400),
-            Color(0x14FF6A00),
-            backgroundPrimary,
-            backgroundPrimary,
-          ],
-        ),
-      );
+  static BoxDecoration get solarCardDecoration => DaDecor.card();
+
+  static BoxDecoration get solarHaloBackground => DaDecor.emberBackground;
 }
 
 class AppSpacing {
@@ -58,11 +41,9 @@ class AppRadii {
 }
 
 class AppTextStyles {
-  static const sectionTitle =
-      TextStyle(fontSize: 18, fontWeight: FontWeight.w700);
-  static const massiveTitle =
-      TextStyle(fontSize: 28, fontWeight: FontWeight.w900, letterSpacing: 0.4);
-  static const muted = TextStyle(fontSize: 13, color: Colors.white70);
+  static const sectionTitle = DaText.section;
+  static const massiveTitle = DaText.screenTitle;
+  static const muted = DaText.meta;
 }
 
 class PrimaryButton extends StatelessWidget {
@@ -86,12 +67,13 @@ class PrimaryButton extends StatelessWidget {
           ? const SizedBox(
               width: 16,
               height: 16,
-              child: CircularProgressIndicator(strokeWidth: 2))
+              child: CircularProgressIndicator(
+                  strokeWidth: 2, color: DaColors.goldInk))
           : Icon(icon ?? Icons.arrow_forward),
       label: Text(label),
       style: FilledButton.styleFrom(
-        backgroundColor: AppColors.accentGold,
-        foregroundColor: Colors.black,
+        backgroundColor: DaColors.gold,
+        foregroundColor: DaColors.goldInk,
         minimumSize: const Size.fromHeight(52),
       ),
     );
@@ -128,9 +110,9 @@ class ToreButton extends StatelessWidget {
         onPressed: onPressed,
         icon: Icon(icon ?? Icons.chevron_right),
         style: OutlinedButton.styleFrom(
-          side: const BorderSide(color: AppColors.accentRed),
-          foregroundColor: AppColors.accentRed,
-          minimumSize: const Size.fromHeight(52),
+          side: const BorderSide(color: DaColors.goldDeep),
+          foregroundColor: DaColors.gold,
+          minimumSize: const Size.fromHeight(50),
         ),
         label: Text(label),
       );
@@ -185,14 +167,10 @@ class AppCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: AppColors.cardBorder),
-      ),
-      color: AppColors.surface,
-      child:
-          Padding(padding: const EdgeInsets.all(AppSpacing.md), child: child),
+    return Container(
+      decoration: DaDecor.card(),
+      padding: const EdgeInsets.all(AppSpacing.md),
+      child: child,
     );
   }
 }
@@ -262,8 +240,8 @@ class AppChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return Chip(
       label: Text(label),
-      backgroundColor: color ?? AppColors.accentSoft,
-      side: BorderSide.none,
+      backgroundColor: color ?? DaColors.surfaceHigh,
+      side: const BorderSide(color: DaColors.line),
     );
   }
 }
@@ -290,10 +268,7 @@ class SolarSectionTitle extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: Row(
         children: [
-          Expanded(
-              child: Text(text,
-                  style: AppTextStyles.sectionTitle
-                      .copyWith(fontSize: 20, fontWeight: FontWeight.w800))),
+          Expanded(child: Text(text, style: DaText.section)),
           if (trailing != null) trailing!,
         ],
       ),
@@ -338,14 +313,14 @@ class AuthRequiredNotice extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text("Connecte-toi pour continuer",
-              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+          Text('Connecte-toi pour continuer',
+              style: DaText.cardTitle.copyWith(fontSize: 19)),
           const SizedBox(height: 6),
           Text(message, style: AppTextStyles.muted),
           if (onLogin != null) ...[
             const SizedBox(height: 10),
             PrimaryButton(
-                label: "Créer un compte / Se connecter",
+                label: 'Créer un compte / Se connecter',
                 onPressed: onLogin,
                 icon: Icons.lock_open),
           ],

@@ -13,8 +13,7 @@ class OperationalModeSwitcher extends ConsumerWidget {
     final capabilities = ref.watch(operationalCapabilitiesProvider);
     final selection = ref.watch(operationalSelectionProvider);
     return capabilities.when(
-      loading: () => const SizedBox(
-          height: 48, child: Center(child: LinearProgressIndicator())),
+      loading: () => const SizedBox.shrink(),
       error: (_, __) => ListTile(
         dense: true,
         leading: const Icon(Icons.lock_outline),
@@ -29,9 +28,9 @@ class OperationalModeSwitcher extends ConsumerWidget {
         Future.microtask(() =>
             ref.read(operationalSelectionProvider.notifier).restore(caps));
         return SizedBox(
-          height: 54,
+          height: 56,
           child: ListView(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
             scrollDirection: Axis.horizontal,
             children: [
               ChoiceChip(

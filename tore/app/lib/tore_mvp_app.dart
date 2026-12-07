@@ -14,16 +14,21 @@ import 'features/bars/presentation/bars_screen.dart';
 import 'features/discovery/presentation/discovery_screen.dart';
 import 'features/events/presentation/event_public_screen.dart';
 import 'features/menu_market/presentation/menu_screen.dart';
+import 'features/navigation/presentation/home_screen.dart';
 import 'features/navigation/presentation/profile_screen.dart';
+import 'features/navigation/presentation/shell_tab_provider.dart';
+import 'features/navigation/presentation/tore_bottom_nav.dart';
+import 'features/navigation/presentation/tore_top_bar.dart';
 import 'features/operations/domain/operational_models.dart';
 import 'features/operations/presentation/bar_operational_hub_screen.dart';
 import 'features/operations/presentation/event_operational_hub_screen.dart';
 import 'features/operations/presentation/operational_mode_switcher.dart';
 import 'features/operations/presentation/operational_providers.dart';
 import 'features/operations/presentation/operational_route_gate.dart';
-import 'features/qr/presentation/qr_scanner_gate_screen.dart';
+import 'features/qr/presentation/qr_scanner_screen.dart';
 import 'features/qr/qr_router.dart';
 import 'features/system/presentation/update_required_screen.dart';
+import 'theme/da.dart';
 import 'theme/tore_theme.dart';
 import 'shared/widgets/network_banner.dart';
 
@@ -172,7 +177,6 @@ class ToreMvpShell extends ConsumerStatefulWidget {
 
 class _ToreMvpShellState extends ConsumerState<ToreMvpShell>
     with WidgetsBindingObserver {
-  int _selectedIndex = 0;
   Timer? _capabilityTimer;
 
   @override
@@ -216,35 +220,17 @@ class _ToreMvpShellState extends ConsumerState<ToreMvpShell>
           .revalidate(capabilities));
     });
     final operational = ref.watch(operationalSelectionProvider);
+    final tab = ref.watch(shellTabProvider);
+    final capabilities =
+        ref.watch(operationalCapabilitiesProvider).valueOrNull;
+
     final pages = <Widget>[
-      Scaffold(
-        appBar: AppBar(
-          titleSpacing: 16,
-          title: Row(
-            children: [
-              Image.asset(
-                'assets/branding/logo_minimal.png',
-                width: 38,
-                height: 38,
-                fit: BoxFit.contain,
-                errorBuilder: (_, __, ___) => const Icon(Icons.bolt),
-              ),
-              const SizedBox(width: 10),
-              const Text('TORÈ'),
-            ],
-          ),
-          actions: [
-            IconButton(
-              tooltip: 'Scanner un raccourci',
-              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-              onPressed: _openScanner,
-              icon: const Icon(Icons.qr_code_scanner),
-            ),
-          ],
-        ),
-        body: const DiscoveryScreen(compactHome: true),
-      ),
+      const HomeScreen(),
       const DiscoveryScreen(),
+      // La caméra ne tourne que lorsque l'onglet Scanner est affiché.
+      tab == ShellTab.scanner
+          ? const QrScannerScreen(embedded: true)
+          : const SizedBox.shrink(),
       const BarsScreen(),
       const ProfileScreen(),
     ];
@@ -255,48 +241,35 @@ class _ToreMvpShellState extends ConsumerState<ToreMvpShell>
                 operational.capability != null
             ? BarOperationalHubScreen(capability: operational.capability!)
             : null;
+    // Le sélecteur USER / ORGA / BAR n'apparaît que pour les comptes qui ont
+    // un rôle opérationnel (ou quand un mode opérationnel est actif).
+    final showModeSwitcher = operationalBody != null ||
+        (capabilities != null &&
+            (capabilities.canUseOrga || capabilities.canUseBar));
+
     return Scaffold(
-      body: Column(
-        children: [
-          const ToreNetworkBanner(),
-          const OperationalModeSwitcher(),
-          Expanded(
-            child: operationalBody ??
-                IndexedStack(index: _selectedIndex, children: pages),
-          ),
-        ],
+      backgroundColor: DaColors.bg,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            const ToreNetworkBanner(),
+            if (showModeSwitcher) const OperationalModeSwitcher(),
+            if (operationalBody == null) const ToreTopBar(),
+            Expanded(
+              child: operationalBody ??
+                  IndexedStack(index: tab.index, children: pages),
+            ),
+          ],
+        ),
       ),
       bottomNavigationBar: operationalBody == null
-          ? NavigationBar(
-              selectedIndex: _selectedIndex,
-              onDestinationSelected: (index) =>
-                  setState(() => _selectedIndex = index),
-              destinations: const [
-                NavigationDestination(
-                    icon: Icon(Icons.home_outlined),
-                    selectedIcon: Icon(Icons.home),
-                    label: 'Accueil'),
-                NavigationDestination(
-                    icon: Icon(Icons.event_outlined),
-                    selectedIcon: Icon(Icons.event),
-                    label: 'Soirées'),
-                NavigationDestination(
-                    icon: Icon(Icons.local_bar_outlined),
-                    selectedIcon: Icon(Icons.local_bar),
-                    label: 'Bars'),
-                NavigationDestination(
-                    icon: Icon(Icons.person_outline),
-                    selectedIcon: Icon(Icons.person),
-                    label: 'Profil'),
-              ],
+          ? ToreBottomNav(
+              selected: tab,
+              onSelect: (next) =>
+                  ref.read(shellTabProvider.notifier).state = next,
             )
           : null,
-    );
-  }
-
-  void _openScanner() {
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const QrScannerGateScreen()),
     );
   }
 }
