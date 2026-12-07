@@ -10,6 +10,7 @@ from app.services.p3_common import effective_module_state
 from app.services.qr_service import resolve_qr_payload
 from app.services.qr_validation_service import validate_signed_qr
 from app.services.rate_limit_service import enforce_rate_limit
+from app.services.staff_qr_claim_service import STAFF_QR_TYPES, claim_staff_from_signed_qr
 from models import AppUser, Battle, Bet, Order
 from app.legacy.monolith import _role_rank, get_current_user, resolve_event_role
 
@@ -447,6 +448,10 @@ def qr_resolve(
     }
     required_role = role_map.get(qr_type, "guest")
     granted_role = resolve_event_role(db, user.id, event_id)
+    if _role_rank(granted_role) < _role_rank(required_role) and qr_type in STAFF_QR_TYPES:
+        # QR staff signé et valide : le compte qui le scanne rejoint le staff.
+        if claim_staff_from_signed_qr(db, user_id=user.id, event_id=event_id, qr_type=qr_type, token_id=signed_token_id):
+            granted_role = resolve_event_role(db, user.id, event_id)
 
     allowed, blocked_reason = _resolve_runtime_gate(db, qr_type, event_id)
     if not allowed:

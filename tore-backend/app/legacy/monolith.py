@@ -1314,7 +1314,8 @@ def resolve_event_role(db: Session, user_id: str, event_id: int) -> str:
     role = (staff.role or "").lower()
     if role in {"admin", "manager"}:
         return "admin"
-    if role == "entry":
+    if role in {"entry", "bar"}:
+        # Staff bar : mêmes droits opérationnels que l'entrée (scan, commandes).
         return "entry"
     return "guest"
 
