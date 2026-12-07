@@ -6,6 +6,8 @@ import os
 import smtplib
 from email.message import EmailMessage
 
+from app.services.email_http_provider import http_email_configured, send_via_brevo
+
 
 logger = logging.getLogger(__name__)
 
@@ -26,7 +28,7 @@ def send_structure_invitation_email(
     """
 
     host = (os.getenv("SMTP_HOST") or "").strip()
-    if not host:
+    if not host and not http_email_configured():
         logger.info("Structure invitation email skipped because SMTP_HOST is not configured")
         return "SKIPPED"
 
@@ -69,6 +71,19 @@ def send_structure_invitation_email(
         """,
         subtype="html",
     )
+
+    if http_email_configured():
+        try:
+            send_via_brevo(
+                subject=str(message["Subject"]),
+                text=message.get_body(preferencelist=("plain",)).get_content(),
+                html=message.get_body(preferencelist=("html",)).get_content(),
+                to_email=destination,
+            )
+            return "SENT"
+        except Exception:
+            logger.exception("Structure invitation email delivery failed (http provider)")
+            return "FAILED"
 
     try:
         timeout = float(os.getenv("SMTP_TIMEOUT_SECONDS", "10"))

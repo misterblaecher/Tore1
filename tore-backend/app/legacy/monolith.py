@@ -26,6 +26,7 @@ from typing import List, Optional, Dict, Any, Literal
 from zoneinfo import ZoneInfo
 from urllib.parse import parse_qs, urlencode, urlparse
 from email.message import EmailMessage
+from app.services.email_http_provider import http_email_configured, send_via_brevo
 
 import jwt
 from passlib.context import CryptContext
@@ -830,6 +831,19 @@ def _build_magic_redirect_url(redirect_url: Optional[str], email: str, code: str
 
 
 def _send_email(subject: str, body: str, to_email: str, reply_to: Optional[str] = None) -> None:
+    if http_email_configured():
+        # Envoi HTTPS (Brevo) : contourne le blocage SMTP des hébergeurs.
+        http_target = (os.getenv("MAIL_OVERRIDE_TO") or "").strip() or to_email
+        try:
+            send_via_brevo(subject=subject, text=body, to_email=http_target, reply_to=reply_to)
+        except Exception:
+            logging.exception("email.send.failed provider=brevo subject=%s to=%s", subject, http_target)
+            if _strict_dev_env_enabled():
+                logging.info("email.send.dev_dry_run subject=%s to=%s", subject, to_email)
+                return
+            raise
+        return
+
     host = (os.getenv("SMTP_HOST") or "").strip()
     if not host:
         if _resolved_env_name() == "PROD":
@@ -4297,7 +4311,7 @@ def auth_email_request_otp(payload: EmailOtpRequestIn, request: Request, db: Ses
 
     smtp_host = (os.getenv("SMTP_HOST") or "").strip()
     dev_mode = _otp_dev_mode_enabled() or (_resolved_env_name() != "PROD" and _env_bool("ALLOW_DEV_OTP", False))
-    if not smtp_host:
+    if not smtp_host and not http_email_configured():
         if _otp_dry_run_enabled():
             logging.info("OTP_DEBUG email=%s code=%s", email, raw_code)
             return {"ok": True, "devToken": raw_code}
@@ -4313,7 +4327,13 @@ def auth_email_request_otp(payload: EmailOtpRequestIn, request: Request, db: Ses
         return out
 
     magic_link = _build_magic_redirect_url(payload.redirect_url, email, raw_code)
-    _send_otp_email(email, raw_code, magic_link=magic_link)
+    try:
+        _send_otp_email(email, raw_code, magic_link=magic_link)
+    except HTTPException:
+        raise
+    except Exception:
+        # Déjà journalisé par _send_email : réponse claire plutôt qu'une 500.
+        raise HTTPException(status_code=503, detail={"reason": "email_send_failed", "code": "email_send_failed"})
     return out
 
 
