@@ -8,6 +8,7 @@ import '../../../state.dart';
 import '../../../ui/components/tore_card.dart';
 import '../../../ui/components/tore_chip.dart';
 import '../../../ui/components/tore_cta.dart';
+import '../../../shared/utils/credits_label.dart';
 
 class OrderStatusLiveScreen extends ConsumerStatefulWidget {
   const OrderStatusLiveScreen({super.key, required this.orderId});
@@ -69,7 +70,7 @@ class _OrderStatusLiveScreenState extends ConsumerState<OrderStatusLiveScreen> {
     final expired = status.toUpperCase() == 'EXPIRED';
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Order Status Live')),
+      appBar: AppBar(title: const Text('Suivi de commande')),
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -87,7 +88,8 @@ class _OrderStatusLiveScreenState extends ConsumerState<OrderStatusLiveScreen> {
                     Padding(
                       padding: const EdgeInsets.only(top: 10),
                       child:
-                          Text('Total: ${_order!['total_cents'] ?? 0} cents'),
+                          Text(
+                              'Total : ${euroLabel((_order!['total_cents'] as num?) ?? 0)}'),
                     ),
                 ],
               ),
@@ -109,7 +111,7 @@ class _OrderStatusLiveScreenState extends ConsumerState<OrderStatusLiveScreen> {
               )
             else
               ToreCTA(
-                label: 'Refresh',
+                label: 'Actualiser',
                 style: ToreCTAStyle.secondary,
                 onPressed: () => _load(),
               ),
@@ -122,17 +124,17 @@ class _OrderStatusLiveScreenState extends ConsumerState<OrderStatusLiveScreen> {
   String _statusAlias(String raw) {
     switch (raw.toUpperCase()) {
       case 'NEW':
-        return 'pending';
+        return 'Envoyée au bar';
       case 'IN_PROGRESS':
-        return 'preparing';
+        return 'En préparation';
       case 'READY':
-        return 'ready';
+        return 'Prête';
       case 'SERVED':
-        return 'claimed';
+        return 'Servie';
       case 'CANCELLED':
-        return 'canceled';
+        return 'Annulée';
       default:
-        return raw.toLowerCase().isEmpty ? 'pending' : raw.toLowerCase();
+        return raw.toLowerCase().isEmpty ? 'Envoyée au bar' : raw.toLowerCase();
     }
   }
 

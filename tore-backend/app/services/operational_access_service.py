@@ -15,6 +15,7 @@ from models import (
     EventAppWriteIdempotency,
     EventRuntimeState,
     EventStaff,
+    Organization,
     OrganizationMembership,
     PartnerBarAccess,
     PartnerMembership,
@@ -335,7 +336,13 @@ def effective_capabilities_payload(db: Session, user: AppUser) -> dict[str, Any]
         or_(OrganizationMembership.starts_at.is_(None), OrganizationMembership.starts_at <= stamp),
         or_(OrganizationMembership.ends_at.is_(None), OrganizationMembership.ends_at > stamp),
     ).all()
+    names = dict(
+        db.query(Organization.id, Organization.name)
+        .filter(Organization.id.in_([row.organization_id for row in memberships]))
+        .all()
+    )
     structures = [{
+        "name": names.get(row.organization_id),
         "organization_id": row.organization_id,
         "role": (row.role or "MEMBER").upper(),
         "can_manage": (row.role or "MEMBER").upper() in STRUCTURE_MANAGE_ROLES,

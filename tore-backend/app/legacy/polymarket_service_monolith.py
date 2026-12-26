@@ -4,7 +4,7 @@ import csv
 import io
 import os
 import json
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any, Dict, Optional, Tuple
 
 from fastapi import HTTPException
@@ -143,6 +143,7 @@ def create_position(
 ) -> Dict[str, Any]:
     from app.legacy.monolith import _apply_wallet_tx, get_or_create_wallet
     from app.services.feature_policy_service import require_value_predictions_enabled
+    from app.services.prediction_settlement_service import ensure_can_pick
 
     require_value_predictions_enabled()
 
@@ -156,6 +157,7 @@ def create_position(
             raise polymarket_error(409, "invalid_market", "Bet not live")
         if bet.deadline_at and now_utc() > bet.deadline_at:
             raise polymarket_error(409, "invalid_market", "Bet closed")
+        ensure_can_pick(db, bet, user_id)
 
         wallet = get_or_create_wallet(db, user_id)
         if wallet.balance_tickets < stake:
@@ -235,7 +237,9 @@ def create_position(
         }
 
 
-def resolve_bet(db: Session, *, bet_id: int, outcome: str, actor: AppUser) -> Dict[str, Any]:
+def resolve_bet(
+    db: Session, *, bet_id: int, outcome: str, actor: AppUser, authorized: bool = False
+) -> Dict[str, Any]:
     from app.legacy.monolith import _role_rank, resolve_event_role
 
     bet = db.execute(select(Bet).where(Bet.id == bet_id).with_for_update()).scalar_one_or_none()
@@ -248,7 +252,9 @@ def resolve_bet(db: Session, *, bet_id: int, outcome: str, actor: AppUser) -> Di
     if bet.status != "LIVE":
         raise polymarket_error(409, "already_resolved", "Bet not live")
 
-    is_admin = is_polymarket_admin(actor.id)
+    # `authorized` : l'appelant a déjà vérifié les droits sur la soirée, y
+    # compris après sa fin, où le rôle calculé redevient « guest ».
+    is_admin = authorized or is_polymarket_admin(actor.id)
     if bet.scope == "EVENT" and bet.event_id is not None:
         role = resolve_event_role(db, actor.id, bet.event_id)
         if _role_rank(role) >= _role_rank("admin"):
@@ -280,7 +286,8 @@ def resolve_bet(db: Session, *, bet_id: int, outcome: str, actor: AppUser) -> Di
 
 
 def finalize_bet(db: Session, *, bet_id: int, actor: AppUser) -> Dict[str, Any]:
-    from app.legacy.monolith import _apply_wallet_tx, _role_rank, resolve_event_role
+    from app.legacy.monolith import _role_rank, resolve_event_role
+    from app.services.prediction_settlement_service import pay_out
 
     bet = db.execute(select(Bet).where(Bet.id == bet_id).with_for_update()).scalar_one_or_none()
     if not bet:
@@ -315,32 +322,10 @@ def finalize_bet(db: Session, *, bet_id: int, actor: AppUser) -> Dict[str, Any]:
         raise polymarket_error(403, "forbidden", "Bet has disputes")
 
     outcome = bet.resolved_outcome
-    if outcome not in {"YES", "NO"}:
+    if outcome not in {"YES", "NO", "VOID"}:
         raise polymarket_error(400, "invalid_market", "Invalid resolved outcome")
 
-    positions = db.scalars(select(BetPosition).where(BetPosition.bet_id == bet_id)).all()
-    total_pool = bet_total_pool(bet)
-    winning_pool = bet.pool_yes_tickets if outcome == "YES" else bet.pool_no_tickets
-    if winning_pool > 0 and total_pool > 0:
-        payouts_by_user: Dict[str, int] = {}
-        for pos in positions:
-            if pos.side != outcome:
-                continue
-            payout = int(round(pos.stake_tickets * total_pool / winning_pool))
-            payouts_by_user[pos.user_id] = payouts_by_user.get(pos.user_id, 0) + payout
-
-        for winner_user_id, payout in payouts_by_user.items():
-            if payout <= 0:
-                continue
-            _apply_wallet_tx(
-                db,
-                user_id=winner_user_id,
-                amount_tickets=payout,
-                kind="BET_PAYOUT",
-                ref_type="BET",
-                ref_id=str(bet_id),
-                idempotency_key=wallet_tx_key("BET_PAYOUT", bet_id, winner_user_id),
-            )
+    settlement = pay_out(db, bet)
 
     bet.status = "FINALIZED"
     bet.finalized_at = now_utc()
@@ -351,7 +336,7 @@ def finalize_bet(db: Session, *, bet_id: int, actor: AppUser) -> Dict[str, Any]:
             actor_user_id=actor.id,
             action="finalize",
             outcome=outcome,
-            notes="payout_locked",
+            notes=settlement,
         )
     )
     db.commit()
@@ -837,6 +822,42 @@ def list_my_positions_cursor(
             }
         )
     return items, next_cursor
+
+
+def market_participants_count(db: Session, bet_id: int) -> int:
+    return int(
+        db.scalar(select(func.count(func.distinct(BetPosition.user_id))).where(BetPosition.bet_id == bet_id)) or 0
+    )
+
+
+def market_price_history(db: Session, bet: Bet, *, limit: int = 60) -> list[Dict[str, Any]]:
+    """Part du OUI après chaque mise, sans rien révéler des joueurs.
+
+    On remonte depuis les totaux actuels du marché : les dernières mises
+    suffisent, et une mise de départ hors positions reste prise en compte.
+    """
+    rows = db.execute(
+        select(BetPosition.side, BetPosition.stake_tickets, BetPosition.created_at)
+        .where(BetPosition.bet_id == bet.id)
+        .order_by(BetPosition.created_at.desc(), BetPosition.id.desc())
+        .limit(limit)
+    ).all()
+    yes, no = int(bet.pool_yes_tickets or 0), int(bet.pool_no_tickets or 0)
+
+    def point(at: Optional[datetime]) -> Dict[str, Any]:
+        total = yes + no
+        return {"at": at.isoformat() if at else None, "yesPct": yes / total if total > 0 else 0.5}
+
+    points = []
+    for side, stake, created_at in rows:
+        points.append(point(created_at))
+        if side == "YES":
+            yes = max(0, yes - stake)
+        else:
+            no = max(0, no - stake)
+    points.append(point(bet.created_at if len(rows) < limit else None))
+    points.reverse()
+    return points
 
 
 def user_market_history(

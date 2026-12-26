@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/network/error_mapper.dart';
 import '../../../core/network/network_state_provider.dart';
+import '../../../product_api.dart';
+import '../../../shared/utils/credits_label.dart';
+import '../../../shared/utils/date_labels.dart';
+import '../../community/community_models.dart' show orgaRoleLabel;
 import '../domain/operational_models.dart';
 import 'operational_providers.dart';
 
@@ -39,17 +44,10 @@ class _BarOperationalHubScreenState
         children: [
           Text(widget.capability.displayName,
               style: Theme.of(context).textTheme.headlineSmall),
-          Text('${widget.capability.role} · ${widget.capability.source}'),
+          Text(orgaRoleLabel(widget.capability.role)),
           const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              Chip(label: Text('Réseau : ${network.name}')),
-              for (final action in widget.capability.actions)
-                Chip(label: Text(action.split('.').last)),
-            ],
-          ),
+          if (network != NetworkState.online)
+            const Chip(label: Text('Connexion instable')),
           hub.when(
             loading: () => const LinearProgressIndicator(),
             error: (_, __) => const ListTile(
@@ -59,10 +57,13 @@ class _BarOperationalHubScreenState
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.storefront_outlined),
               title: Text(
-                  'État partenaire : ${((result.data['bar'] as Map?)?['partner_status'] ?? '—')}'),
+                  ((result.data['bar'] as Map?)?['partner_status'] ?? 'ACTIVE') ==
+                      'ACTIVE'
+                  ? 'Bar partenaire actif'
+                  : 'Partenariat suspendu'),
               subtitle: Text(result.isFromCache
                   ? 'Donnée locale · lecture seule'
-                  : 'Synchronisé : ${result.cachedAt ?? 'maintenant'}'),
+                  : 'À jour à ${timeLabel((result.cachedAt ?? DateTime.now()).toLocal())}'),
             ),
           ),
           const Divider(),
@@ -97,10 +98,12 @@ class _BarOperationalHubScreenState
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: const Icon(Icons.receipt_long_outlined),
-                    title: Text('$active commandes actives'),
+                    title: Text(active <= 1
+                        ? '$active commande en cours'
+                        : '$active commandes en cours'),
                     subtitle: Text(result.isFromCache
                         ? 'Données locales · lecture seule'
-                        : 'Sur les ${items.length} dernières commandes'),
+                        : '${items.length} commande${items.length > 1 ? 's' : ''} au total'),
                   ),
                   if (top.isNotEmpty)
                     Text(
@@ -177,8 +180,7 @@ class _BarOperationalHubScreenState
       'OUT' => 'Rupture',
       _ => 'Disponible',
     };
-    final price = (((item['price_cents'] as num?)?.toInt() ?? 0) / 100)
-        .toStringAsFixed(2);
+    final price = euroLabel((item['price_cents'] as num?) ?? 0);
     final allowed = OperationalGuard.canPerform(
       capability: widget.capability,
       action: 'bar.manage_menu',
@@ -193,7 +195,7 @@ class _BarOperationalHubScreenState
       contentPadding: EdgeInsets.zero,
       title: Text(item['name']?.toString() ?? 'Produit #$id'),
       subtitle: Text(
-          '${item['category'] ?? ''} · $price € · ${available ? stockLabel : 'Rupture'}'),
+          '${item['category'] ?? ''} · $price · ${available ? stockLabel : 'Rupture'}'),
       trailing: PopupMenuButton<String>(
         tooltip: 'Disponibilité',
         enabled: canEdit,
@@ -251,6 +253,14 @@ class _BarOperationalHubScreenState
       'READY' => 'complete',
       _ => null,
     };
+    final statusLabel = switch (status) {
+      'NEW' => 'nouvelle',
+      'IN_PROGRESS' => 'en préparation',
+      'READY' => 'prête',
+      'SERVED' => 'servie',
+      'CANCELLED' => 'annulée',
+      _ => status,
+    };
     final online = ref.watch(networkStatusProvider) == NetworkState.online;
     final allowed = OperationalGuard.canPerform(
         capability: widget.capability,
@@ -259,8 +269,20 @@ class _BarOperationalHubScreenState
         scopeId: widget.capability.barId!);
     return Card(
       child: ListTile(
-        title: Text('Commande #$orderId · $status'),
-        subtitle: Text('${order['total_tickets'] ?? 0} Credits'),
+        title: Text('Commande n° $orderId · $statusLabel'),
+        subtitle: Text([
+          for (final item in jsonList(order['items']))
+            '${item['qty']} × ${item['name']}',
+          creditsLabel((order['total_tickets'] as num?)?.toInt() ?? 0),
+          if (status == 'NEW' || status == 'IN_PROGRESS')
+            'Appuie ici si un article est en rupture',
+        ].join('\n')),
+        onTap: allowed &&
+                online &&
+                !fromCache &&
+                (status == 'NEW' || status == 'IN_PROGRESS')
+            ? () => _editItems(orderId, jsonList(order['items']))
+            : null,
         trailing: next == null
             ? const Icon(Icons.check_circle_outline)
             : Row(
@@ -276,7 +298,11 @@ class _BarOperationalHubScreenState
                     child: _busyOrders.contains(orderId)
                         ? const SizedBox.square(
                             dimension: 18, child: CircularProgressIndicator())
-                        : Text(next.toUpperCase()),
+                        : Text(switch (next) {
+                            'accept' => 'PRÉPARER',
+                            'ready' => 'PRÊTE',
+                            _ => 'SERVIE',
+                          }),
                   ),
                   if (status == 'NEW' || status == 'IN_PROGRESS')
                     IconButton(
@@ -294,6 +320,75 @@ class _BarOperationalHubScreenState
       ),
     );
   }
+
+  /// Article en rupture : le retirer ou le remplacer.
+  Future<void> _editItems(int orderId, List<Json> items) async {
+    final barId = widget.capability.barId!;
+    final editable = items.where((item) => item['id'] is num).toList();
+    if (editable.isEmpty) return;
+    final menu = jsonList(ref
+            .read(barOperationalMenuProvider(barId))
+            .valueOrNull
+            ?.data['items'])
+        .where((item) => item['available'] == true)
+        .toList();
+    final item = await _choose('Quel article est en rupture ?', {
+      for (final row in editable) row: '${row['qty']} × ${row['name']}',
+    });
+    if (item == null || !mounted) return;
+    final replacement = await _choose<int>('Remplacer ${item['name']} par…', {
+      if (editable.length > 1) -1: 'Retirer sans remplacer',
+      for (final row in menu)
+        if (row['name'] != item['name'])
+          (row['id'] as num).toInt(): row['name'].toString(),
+    });
+    if (replacement == null || !mounted) return;
+    setState(() => _busyOrders.add(orderId));
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final result = await ref.read(productApiProvider).changeOrderItem(
+            barId: barId,
+            orderId: orderId,
+            itemId: (item['id'] as num).toInt(),
+            substituteId: replacement == -1 ? null : replacement,
+            reason: 'Rupture de stock',
+            key: 'item-$orderId-${DateTime.now().microsecondsSinceEpoch}',
+          );
+      final refunded = (result['refundedTickets'] as num?)?.toInt() ?? 0;
+      if (messenger.mounted) {
+        messenger.showSnackBar(SnackBar(
+            content: Text(refunded > 0
+                ? 'Commande modifiée, ${creditsLabel(refunded)} en retour.'
+                : 'Commande modifiée.')));
+      }
+    } catch (error) {
+      if (messenger.mounted) {
+        messenger
+            .showSnackBar(SnackBar(content: Text(ErrorMapper.message(error))));
+      }
+    } finally {
+      ref.invalidate(barOperationalOrdersProvider(barId));
+      if (mounted) setState(() => _busyOrders.remove(orderId));
+    }
+  }
+
+  Future<T?> _choose<T>(String title, Map<T, String> options) =>
+      showDialog<T>(
+        context: context,
+        builder: (context) => SimpleDialog(
+          title: Text(title),
+          children: [
+            for (final entry in options.entries)
+              SimpleDialogOption(
+                onPressed: () => Navigator.of(context).pop(entry.key),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Text(entry.value),
+                ),
+              ),
+          ],
+        ),
+      );
 
   Future<void> _cancel(int orderId) async {
     final controller = TextEditingController();

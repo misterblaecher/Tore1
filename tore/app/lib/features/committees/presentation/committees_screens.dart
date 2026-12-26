@@ -3,10 +3,22 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tore/api.dart';
 import 'package:tore/core/network/network_state_provider.dart';
+import 'package:tore/features/committees/presentation/bapteme_organisation_screen.dart';
 import 'package:tore/features/glossary/glossary_providers.dart';
 import 'package:tore/features/glossary/glossary_screens.dart';
 import 'package:tore/shared/utils/write_gate.dart';
 import 'package:tore/state.dart';
+import '../../../shared/utils/credits_label.dart';
+
+String committeeRoleLabel(String? role) => switch ((role ?? '').toUpperCase()) {
+      'OWNER' => 'Responsable',
+      'ADMIN' => 'Administrateur',
+      'MOD' => 'Modérateur',
+      'MEMBER' => 'Membre',
+      _ => 'Visiteur',
+    };
+
+String _euros(Object? cents) => euroLabel((cents as num?) ?? 0);
 
 class CommitteesListScreen extends ConsumerStatefulWidget {
   const CommitteesListScreen({super.key});
@@ -20,10 +32,13 @@ class _CommitteesListScreenState extends ConsumerState<CommitteesListScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Comité OS')),
+      appBar: AppBar(title: const Text('Comités')),
       body: FutureBuilder(
         future: ref.read(apiProvider).committeesWithCacheStatus(),
         builder: (context, snap) {
+          if (snap.hasError) {
+            return const Center(child: Text('Comités indisponibles.'));
+          }
           if (!snap.hasData)
             return const Center(child: CircularProgressIndicator());
           final result = snap.data!;
@@ -32,7 +47,7 @@ class _CommitteesListScreenState extends ConsumerState<CommitteesListScreen> {
             padding: const EdgeInsets.all(16),
             children: [
               if (result.fromCache)
-                const _ReadOnlyBanner(label: 'Mode lecture (cache)'),
+                const _ReadOnlyBanner(label: 'Lecture seule : données enregistrées'),
               const SizedBox(height: 8),
               for (final row in items)
                 Card(
@@ -60,7 +75,7 @@ class CommitteePublicScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Comité public')),
+      appBar: AppBar(title: const Text('Comité')),
       body: FutureBuilder(
         future: Future.wait([
           ref.read(apiProvider).committee(committeeId),
@@ -82,21 +97,21 @@ class CommitteePublicScreen extends ConsumerWidget {
               const SizedBox(height: 8),
               Text(committee['descriptionPublic']?.toString() ?? ''),
               const SizedBox(height: 8),
-              Text('Année active: ${committee['activeYear'] ?? '-'}'),
+              Text('Année active : ${committee['activeYear'] ?? '-'}'),
               const SizedBox(height: 16),
               if (!isMember)
                 FilledButton(
                   onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                       builder: (_) =>
                           CommitteeJoinScreen(committeeId: committeeId))),
-                  child: const Text('Join committee'),
+                  child: const Text('Rejoindre avec un code'),
                 )
               else
                 FilledButton(
                   onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                       builder: (_) =>
                           CommitteeHomeScreen(committeeId: committeeId))),
-                  child: const Text('Ouvrir espace privé'),
+                  child: const Text('Ouvrir l’espace privé'),
                 ),
             ],
           );
@@ -125,13 +140,13 @@ class _CommitteeJoinScreenState extends ConsumerState<CommitteeJoinScreen> {
     final network = ref.watch(networkStatusProvider);
     final writeBlocked = isReadOnly(ref) || network != NetworkState.online;
     return Scaffold(
-      appBar: AppBar(title: const Text('Rejoindre comité')),
+      appBar: AppBar(title: const Text('Rejoindre le comité')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           if (writeBlocked)
             const _ReadOnlyBanner(
-                label: 'Writes désactivés (offline/degraded)'),
+                label: 'Lecture seule : connexion instable'),
           TextField(
               controller: _code,
               decoration: const InputDecoration(labelText: 'Code secret')),
@@ -181,7 +196,7 @@ class CommitteeHomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Comité privé')),
+      appBar: AppBar(title: const Text('Espace privé')),
       body: FutureBuilder(
         future: Future.wait([
           ref.read(apiProvider).committeeMeWithCacheStatus(committeeId),
@@ -210,12 +225,12 @@ class CommitteeHomeScreen extends ConsumerWidget {
             padding: const EdgeInsets.all(16),
             children: [
               if (meResult.fromCache)
-                const _ReadOnlyBanner(label: 'Mode lecture (cache)'),
-              Text('Role: ${me['membership']?['role'] ?? 'VISITOR'}'),
+                const _ReadOnlyBanner(label: 'Lecture seule : données enregistrées'),
+              Text('Mon rôle : ${committeeRoleLabel(role)}'),
               const SizedBox(height: 8),
               ListTile(
-                title: const Text('Forum + archives'),
-                subtitle: const Text('Forum catégorisé par année'),
+                title: const Text('Forum et archives'),
+                subtitle: const Text('Les discussions, année par année'),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.of(context).push(MaterialPageRoute(
                   builder: (_) => CommitteeForumScreen(
@@ -251,9 +266,9 @@ class CommitteeHomeScreen extends ConsumerWidget {
                         ),
                       if (canModerateGlossary)
                         ListTile(
-                          title: const Text('Gérer Glossaire'),
+                          title: const Text('Gérer le glossaire'),
                           subtitle: const Text(
-                              'Toggle public + créer/éditer/archiver/delete'),
+                              'Ajouter, corriger ou archiver des termes'),
                           trailing: const Icon(Icons.chevron_right),
                           onTap: () =>
                               Navigator.of(context).push(MaterialPageRoute(
@@ -268,8 +283,8 @@ class CommitteeHomeScreen extends ConsumerWidget {
                   ),
                 ),
               ListTile(
-                title: const Text('Espace comité'),
-                subtitle: const Text('Feed · Calendrier · Dépenses (V1)'),
+                title: const Text('Vie du comité'),
+                subtitle: const Text('Actualités, calendrier et dépenses'),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.of(context).push(MaterialPageRoute(
                     builder: (_) => CommitteeSpaceScreen(
@@ -279,8 +294,8 @@ class CommitteeHomeScreen extends ConsumerWidget {
               ListTile(
                 title: const Text('Finances'),
                 subtitle: Text(perms['can_manage_finances'] == true
-                    ? 'Ledger + exports + ajout entrées'
-                    : 'Ledger + exports (lecture)'),
+                    ? 'Voir, exporter et ajouter des écritures'
+                    : 'Voir et exporter les écritures'),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.of(context).push(MaterialPageRoute(
                     builder: (_) => CommitteeFinancesScreen(
@@ -291,7 +306,7 @@ class CommitteeHomeScreen extends ConsumerWidget {
                 ListTile(
                   title: const Text('Baptême'),
                   subtitle:
-                      const Text('Campagnes, invités, créneaux, incidents'),
+                      const Text('Campagnes, présences, encadrants et checklist'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(
                       builder: (_) =>
@@ -299,7 +314,7 @@ class CommitteeHomeScreen extends ConsumerWidget {
                 ),
               if (perms['can_manage_members'] == true)
                 ListTile(
-                  title: const Text('Members (admin)'),
+                  title: const Text('Membres'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(
                       builder: (_) =>
@@ -365,7 +380,7 @@ class _CommitteeForumScreenState extends ConsumerState<CommitteeForumScreen> {
                 );
                 if (created == true) setState(() {});
               },
-        label: Text(writeBlocked ? 'Mode lecture' : 'New post'),
+        label: Text(writeBlocked ? 'Mode lecture' : 'Nouveau message'),
         icon: const Icon(Icons.add),
       ),
       body: FutureBuilder(
@@ -403,12 +418,12 @@ class _CommitteeForumScreenState extends ConsumerState<CommitteeForumScreen> {
                     const Padding(
                         padding: EdgeInsets.all(8),
                         child: _ReadOnlyBanner(
-                            label: 'Mode lecture (offline/degraded/cache)')),
+                            label: 'Lecture seule : connexion instable')),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     child: Row(
                       children: [
-                        const Text('Année:'),
+                        const Text('Année :'),
                         const SizedBox(width: 8),
                         DropdownButton<int>(
                           value: _yearId,
@@ -476,9 +491,9 @@ class _CommitteeForumScreenState extends ConsumerState<CommitteeForumScreen> {
                                           overflow: TextOverflow.ellipsis),
                                       trailing: Wrap(spacing: 4, children: [
                                         if (p['isPinned'] == true)
-                                          const Chip(label: Text('PIN')),
+                                          const Chip(label: Text('Épinglé')),
                                         if (p['isLocked'] == true)
-                                          const Chip(label: Text('LOCK'))
+                                          const Chip(label: Text('Fermé'))
                                       ]),
                                       onTap: () => Navigator.of(context)
                                           .push(MaterialPageRoute(
@@ -591,15 +606,15 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Post'),
+        title: const Text('Message'),
         actions: [
           if (widget.canModerate)
             PopupMenuButton<String>(
               onSelected: widget.writeBlocked ? null : (v) => _moderate(v),
               itemBuilder: (_) => const [
-                PopupMenuItem(value: 'pin', child: Text('Pin / Unpin')),
-                PopupMenuItem(value: 'lock', child: Text('Lock / Unlock')),
-                PopupMenuItem(value: 'delete', child: Text('Delete')),
+                PopupMenuItem(value: 'pin', child: Text('Épingler ou détacher')),
+                PopupMenuItem(value: 'lock', child: Text('Fermer ou rouvrir')),
+                PopupMenuItem(value: 'delete', child: Text('Supprimer')),
               ],
             ),
         ],
@@ -655,11 +670,11 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
     return showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Reason'),
+        title: const Text('Raison'),
         content: TextField(controller: ctrl),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+              onPressed: () => Navigator.pop(ctx), child: const Text('Annuler')),
           FilledButton(
               onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
               child: const Text('OK')),
@@ -686,7 +701,7 @@ class _CategoriesAdminScreenState extends ConsumerState<CategoriesAdminScreen> {
     final writeBlocked = isReadOnly(ref) ||
         ref.watch(networkStatusProvider) != NetworkState.online;
     return Scaffold(
-      appBar: AppBar(title: const Text('Admin catégories')),
+      appBar: AppBar(title: const Text('Catégories')),
       floatingActionButton: FloatingActionButton(
         onPressed: writeBlocked
             ? null
@@ -731,7 +746,7 @@ class _CategoriesAdminScreenState extends ConsumerState<CategoriesAdminScreen> {
             padding: const EdgeInsets.all(16),
             children: [
               if (writeBlocked)
-                const _ReadOnlyBanner(label: 'Writes désactivés'),
+                const _ReadOnlyBanner(label: 'Lecture seule : connexion instable'),
               for (final row in items)
                 ListTile(
                   title: Text(row['name'].toString()),
@@ -812,7 +827,7 @@ class _CommitteeMembersScreenState
     final writeBlocked = isReadOnly(ref) ||
         ref.watch(networkStatusProvider) != NetworkState.online;
     return Scaffold(
-      appBar: AppBar(title: const Text('Members')),
+      appBar: AppBar(title: const Text('Membres')),
       body: FutureBuilder(
         future: ref.read(apiProvider).committeeMembers(widget.committeeId),
         builder: (context, snap) {
@@ -823,16 +838,16 @@ class _CommitteeMembersScreenState
             padding: const EdgeInsets.all(16),
             children: [
               if (writeBlocked)
-                const _ReadOnlyBanner(label: 'Writes désactivés'),
+                const _ReadOnlyBanner(label: 'Lecture seule : connexion instable'),
               FilledButton(
                   onPressed: writeBlocked ? null : _invite,
-                  child: const Text('Créer invite code')),
+                  child: const Text('Créer un code d’invitation')),
               const SizedBox(height: 8),
               for (final row in items)
                 Card(
                   child: ListTile(
-                    title: Text((row as Map)['userId'].toString()),
-                    subtitle: Text('Role: ${row['role']}'),
+                    title: Text(((row as Map)['displayName'] ?? row['userId']).toString()),
+                    subtitle: Text(committeeRoleLabel(row['role']?.toString())),
                     trailing: PopupMenuButton<String>(
                       onSelected: writeBlocked
                           ? null
@@ -863,11 +878,11 @@ class _CommitteeMembersScreenState
                               setState(() {});
                             },
                       itemBuilder: (_) => const [
-                        PopupMenuItem(value: 'ADMIN', child: Text('Set ADMIN')),
-                        PopupMenuItem(value: 'MOD', child: Text('Set MOD')),
+                        PopupMenuItem(value: 'ADMIN', child: Text('Passer administrateur')),
+                        PopupMenuItem(value: 'MOD', child: Text('Passer modérateur')),
                         PopupMenuItem(
-                            value: 'MEMBER', child: Text('Set MEMBER')),
-                        PopupMenuItem(value: 'revoke', child: Text('Revoke')),
+                            value: 'MEMBER', child: Text('Passer membre')),
+                        PopupMenuItem(value: 'revoke', child: Text('Retirer du comité')),
                       ],
                     ),
                   ),
@@ -914,7 +929,7 @@ class _CommitteeFinancesScreenState
                       );
                       setState(() {});
                     },
-              label: const Text('Add entry'),
+              label: const Text('Ajouter'),
               icon: const Icon(Icons.add),
             )
           : null,
@@ -947,7 +962,7 @@ class _CommitteeFinancesScreenState
                 children: [
                   if (summaryRes.fromCache || ledgerRes.fromCache || readOnly)
                     const _ReadOnlyBanner(
-                        label: 'Mode lecture (offline/degraded/cache)'),
+                        label: 'Lecture seule : connexion instable'),
                   Wrap(
                       spacing: 8,
                       children: years
@@ -959,18 +974,16 @@ class _CommitteeFinancesScreenState
                           .toList()),
                   const SizedBox(height: 8),
                   Text(
-                      'Income: ${summary['incomeCents'] ?? 0}c · Expense: ${summary['expenseCents'] ?? 0}c · Net: ${summary['netCents'] ?? 0}c'),
+                      'Recettes ${_euros(summary['incomeCents'])} · Dépenses ${_euros(summary['expenseCents'])} · Solde ${_euros(summary['netCents'])}'),
                   const SizedBox(height: 8),
-                  Text('Exports',
+                  Text('Exporter',
                       style: Theme.of(context).textTheme.titleMedium),
-                  SelectableText(ref
-                      .read(apiProvider)
-                      .committeeFinancesExportCsvUrl(
-                          committeeId: widget.committeeId, yearId: _yearId!)),
-                  SelectableText(ref
-                      .read(apiProvider)
-                      .committeeFinancesSnapshotUrl(
-                          committeeId: widget.committeeId, yearId: _yearId!)),
+                  const SizedBox(height: 8),
+                  _CopyExportButton(
+                    label: 'Copier les écritures (tableur)',
+                    url: ref.read(apiProvider).committeeFinancesExportCsvUrl(
+                        committeeId: widget.committeeId, yearId: _yearId!),
+                  ),
                   const Divider(),
                   Text('Par catégorie',
                       style: Theme.of(context).textTheme.titleMedium),
@@ -981,16 +994,16 @@ class _CommitteeFinancesScreenState
                     ListTile(
                         title: Text(e.key),
                         subtitle: Text(
-                            'in ${(e.value['incomeCents'] ?? 0)} · out ${(e.value['expenseCents'] ?? 0)}')),
+                            'Recettes ${_euros(e.value['incomeCents'])} · Dépenses ${_euros(e.value['expenseCents'])}')),
                   const Divider(),
-                  Text('Ledger',
+                  Text('Écritures',
                       style: Theme.of(context).textTheme.titleMedium),
                   for (final row in ledgerItems)
                     ListTile(
                       dense: true,
                       title: Text(
-                          '${row['occurredAt']} · ${row['category']} · ${row['amountCents']}c'),
-                      subtitle: Text('${row['type']} · ${row['note'] ?? ''}'),
+                          '${row['occurredAt']} · ${row['category']} · ${_euros(row['amountCents'])}'),
+                      subtitle: Text('${row['type'] == 'INCOME' ? 'Recette' : 'Dépense'}${(row['note'] ?? '').toString().isEmpty ? '' : ' · ${row['note']}'}'),
                     ),
                 ],
               );
@@ -1017,6 +1030,7 @@ class _AddLedgerEntrySheetState extends ConsumerState<_AddLedgerEntrySheet> {
   final _category = TextEditingController();
   final _note = TextEditingController();
   String _type = 'EXPENSE';
+  String? _problem;
 
   @override
   Widget build(BuildContext context) {
@@ -1032,29 +1046,41 @@ class _AddLedgerEntrySheetState extends ConsumerState<_AddLedgerEntrySheet> {
           DropdownButtonFormField<String>(
               initialValue: _type,
               items: const [
-                DropdownMenuItem(value: 'EXPENSE', child: Text('EXPENSE')),
-                DropdownMenuItem(value: 'INCOME', child: Text('INCOME'))
+                DropdownMenuItem(value: 'EXPENSE', child: Text('Dépense')),
+                DropdownMenuItem(value: 'INCOME', child: Text('Recette'))
               ],
               onChanged: (v) => setState(() => _type = v ?? 'EXPENSE')),
           TextField(
               controller: _amount,
-              decoration: const InputDecoration(labelText: 'Amount (cents)'),
-              keyboardType: TextInputType.number),
+              decoration: const InputDecoration(labelText: 'Montant en euros'),
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true)),
           TextField(
               controller: _category,
-              decoration: const InputDecoration(labelText: 'Category')),
+              decoration: const InputDecoration(labelText: 'Catégorie')),
           TextField(
               controller: _note,
               decoration: const InputDecoration(labelText: 'Note')),
+          if (_problem != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(_problem!),
+            ),
           const SizedBox(height: 8),
           FilledButton(
             onPressed: () async {
+              final cents = parseEuroCents(_amount.text);
+              if (cents == null || _category.text.trim().isEmpty) {
+                setState(() => _problem =
+                    'Indique un montant (ex. 12,50) et une catégorie.');
+                return;
+              }
               await ref.read(apiProvider).createCommitteeFinanceEntry(
                     committeeId: widget.committeeId,
                     body: {
                       'yearId': widget.yearId,
                       'type': _type,
-                      'amountCents': int.tryParse(_amount.text) ?? 0,
+                      'amountCents': cents,
                       'currency': 'EUR',
                       'category': _category.text,
                       'occurredAt':
@@ -1066,7 +1092,7 @@ class _AddLedgerEntrySheetState extends ConsumerState<_AddLedgerEntrySheet> {
                   );
               if (context.mounted) Navigator.pop(context);
             },
-            child: const Text('Save'),
+            child: const Text('Enregistrer'),
           ),
         ],
       ),
@@ -1095,7 +1121,7 @@ class _CommitteeBaptemeScreenState
     final readOnly = isReadOnly(ref) ||
         ref.watch(networkStatusProvider) != NetworkState.online;
     return Scaffold(
-      appBar: AppBar(title: const Text('Baptême (admin)')),
+      appBar: AppBar(title: const Text('Baptême')),
       body: FutureBuilder(
         future: ref.read(apiProvider).committeeYears(widget.committeeId),
         builder: (context, yearsSnap) {
@@ -1118,11 +1144,16 @@ class _CommitteeBaptemeScreenState
                 children: [
                   if (readOnly)
                     const _ReadOnlyBanner(
-                        label: 'Mode lecture (offline/degraded/cache)'),
+                        label: 'Lecture seule : connexion instable'),
+                  if (campaign != null) ...[
+                    Text(campaign['name'].toString(),
+                        style: Theme.of(context).textTheme.titleLarge),
+                    const SizedBox(height: 12),
+                  ] else ...[
                   TextField(
                       controller: _campaignName,
                       decoration:
-                          const InputDecoration(labelText: 'Nom campagne')),
+                          const InputDecoration(labelText: 'Nom de la campagne')),
                   FilledButton(
                       onPressed: readOnly
                           ? null
@@ -1138,14 +1169,25 @@ class _CommitteeBaptemeScreenState
                               _campaignId = created['id'] as int;
                               setState(() {});
                             },
-                      child: const Text('Créer campagne')),
+                      child: const Text('Créer la campagne')),
+                  ],
                   if (_campaignId != null) ...[
                     const SizedBox(height: 8),
-                    Text('Campaign #$_campaignId'),
+                    FilledButton.icon(
+                      onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                              builder: (_) => BaptemeOrganisationScreen(
+                                  committeeId: widget.committeeId,
+                                  campaignId: _campaignId!))),
+                      icon: const Icon(Icons.checklist),
+                      label: const Text('Présences, encadrants, checklist'),
+                    ),
+                    const SizedBox(height: 12),
                     TextField(
                         controller: _inviteName,
                         decoration:
-                            const InputDecoration(labelText: 'Blue name')),
+                            const InputDecoration(
+                                labelText: 'Nom du participant')),
                     FilledButton(
                         onPressed: readOnly
                             ? null
@@ -1164,11 +1206,12 @@ class _CommitteeBaptemeScreenState
                                   ScaffoldMessenger.of(context).showSnackBar(
                                       SnackBar(
                                           content: Text(
-                                              'Invite code copié: ${invite['inviteCode']}')));
+                                              'Code copié : ${invite['inviteCode']}')));
                                 }
+                                _inviteName.clear();
                                 setState(() {});
                               },
-                        child: const Text('Créer invite')),
+                        child: const Text('Créer une invitation')),
                     FutureBuilder(
                       future: ref.read(apiProvider).committeeBaptemeInvites(
                           committeeId: widget.committeeId,
@@ -1183,20 +1226,27 @@ class _CommitteeBaptemeScreenState
                             ListTile(
                                 title: Text(i['blueDisplayName'].toString()),
                                 subtitle:
-                                    Text('${i['status']} · ${i['inviteCode']}'))
+                                    Text(
+                                        '${i['status'] == 'INVITED' ? 'Invité' : i['status'] == 'ACCEPTED' ? 'Accepté' : i['status']} · code ${i['inviteCode']}'))
                         ]);
                       },
                     ),
-                    SelectableText(ref
-                        .read(apiProvider)
-                        .committeeBaptemeInvitesExportUrl(
-                            committeeId: widget.committeeId,
-                            campaignId: _campaignId!)),
-                    SelectableText(ref
-                        .read(apiProvider)
-                        .committeeBaptemeSlotsExportUrl(
-                            committeeId: widget.committeeId,
-                            campaignId: _campaignId!)),
+                    const SizedBox(height: 12),
+                    _CopyExportButton(
+                      label: 'Copier les participants (tableur)',
+                      url: ref
+                          .read(apiProvider)
+                          .committeeBaptemeInvitesExportUrl(
+                              committeeId: widget.committeeId,
+                              campaignId: _campaignId!),
+                    ),
+                    const SizedBox(height: 8),
+                    _CopyExportButton(
+                      label: 'Copier les créneaux (tableur)',
+                      url: ref.read(apiProvider).committeeBaptemeSlotsExportUrl(
+                          committeeId: widget.committeeId,
+                          campaignId: _campaignId!),
+                    ),
                   ],
                 ],
               );
@@ -1204,6 +1254,36 @@ class _CommitteeBaptemeScreenState
           );
         },
       ),
+    );
+  }
+}
+
+/// Télécharge un export protégé et le met dans le presse-papiers.
+class _CopyExportButton extends ConsumerWidget {
+  const _CopyExportButton({required this.label, required this.url});
+
+  final String label;
+  final String url;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return OutlinedButton.icon(
+      onPressed: () async {
+        final messenger = ScaffoldMessenger.of(context);
+        String message;
+        try {
+          final text = await ref.read(apiProvider).exportText(url);
+          await Clipboard.setData(ClipboardData(text: text));
+          message = 'Copié. Colle-le dans Excel ou Google Sheets.';
+        } catch (_) {
+          message = 'Export impossible. Réessaie.';
+        }
+        if (messenger.mounted) {
+          messenger.showSnackBar(SnackBar(content: Text(message)));
+        }
+      },
+      icon: const Icon(Icons.copy),
+      label: Text(label),
     );
   }
 }
@@ -1220,9 +1300,9 @@ class CommitteeSpaceScreen extends ConsumerWidget {
       length: 3,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Espace comité'),
+          title: const Text('Vie du comité'),
           bottom: const TabBar(tabs: [
-            Tab(text: 'Feed'),
+            Tab(text: 'Actualités'),
             Tab(text: 'Calendrier'),
             Tab(text: 'Dépenses')
           ]),
@@ -1256,10 +1336,10 @@ class _CommitteeSpaceFeedTab extends ConsumerWidget {
         if (!snap.hasData)
           return const Center(child: CircularProgressIndicator());
         if (snap.hasError)
-          return const Center(child: Text('Impossible de charger le feed.'));
+          return const Center(child: Text('Impossible de charger les actualités.'));
         final items = ((snap.data!['items'] as List?) ?? const []).cast<Map>();
         if (items.isEmpty) {
-          return const Center(child: Text('Aucun post pour le moment.'));
+          return const Center(child: Text('Rien pour le moment.'));
         }
         return RefreshIndicator(
           onRefresh: () async => ref
@@ -1270,7 +1350,7 @@ class _CommitteeSpaceFeedTab extends ConsumerWidget {
             children: [
               if (!canManage)
                 const _ReadOnlyBanner(
-                    label: 'Lecture seule: création réservée MOD/ADMIN/OWNER'),
+                    label: 'Seuls les responsables peuvent publier ici.'),
               for (final row in items)
                 Card(
                   child: ListTile(
@@ -1370,7 +1450,7 @@ class _CommitteeSpaceExpensesTab extends ConsumerWidget {
                   title: Text((row['label'] ?? '').toString()),
                   subtitle:
                       Text('${row['category'] ?? '-'} · ${row['date'] ?? '-'}'),
-                  trailing: Text('${row['amountCents'] ?? 0}c'),
+                  trailing: Text(_euros(row['amountCents'])),
                 ),
               ),
           ],

@@ -14,12 +14,12 @@ String? eventWriteBlockedReason(String? state, {bool criticalOnly = true}) {
   final normalized = (state ?? '').trim().toUpperCase();
   if (normalized == 'PAUSE' || normalized == 'PAUSED')
     return 'Pause — commandes bloquées';
-  if (normalized == 'MENU_ONLY') return 'Menu only — commandes bloquées';
-  if (normalized == 'FROZEN') return 'FROZEN — aucune action';
+  if (normalized == 'MENU_ONLY') return 'Menu en consultation — commandes bloquées';
+  if (normalized == 'FROZEN') return 'Soirée gelée — aucune action possible';
   if (normalized == 'DEGRADED' && criticalOnly)
     return 'Réseau instable — actions sensibles bloquées';
   if (normalized == 'CLOSED' || normalized == 'ENDED')
-    return 'Event terminé: cette action n’est plus disponible.';
+    return 'Soirée terminée : cette action n’est plus disponible.';
   return null;
 }
 
@@ -50,17 +50,17 @@ String? normalizeRuntimeBlockReason({String? state, String? reason}) {
 String writeBlockedReasonMessage(String? state) {
   switch (normalizeRuntimeBlockReason(state: state)) {
     case 'event_paused':
-      return 'Event en pause: les actions sont temporairement bloquées.';
+      return 'Soirée en pause : les actions sont temporairement bloquées.';
     case 'read_only':
-      return 'Event en lecture seule: impossible de valider pour le moment.';
+      return 'Soirée en lecture seule : impossible de valider pour le moment.';
     case 'menu_only':
-      return 'Menu only: les commandes sont bloquées pour le moment.';
+      return 'Menu en consultation : les commandes sont bloquées pour le moment.';
     case 'degraded':
-      return 'Event dégradé: les actions sensibles sont temporairement bloquées.';
+      return 'Réseau de la soirée instable : les actions sensibles sont temporairement bloquées.';
     case 'frozen':
-      return 'Event gelé: les actions sont désactivées temporairement.';
+      return 'Soirée gelée : les actions sont désactivées temporairement.';
     case 'closed':
-      return 'Event fermé: cette action n’est plus disponible.';
+      return 'Soirée fermée : cette action n’est plus disponible.';
     default:
       return 'Action indisponible pour le moment.';
   }

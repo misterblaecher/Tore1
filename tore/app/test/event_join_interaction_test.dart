@@ -9,6 +9,7 @@ import 'package:tore/core/network/network_state_provider.dart';
 import 'package:tore/features/events/data/event_detail_repository.dart';
 import 'package:tore/features/events/domain/event_public_view.dart';
 import 'package:tore/features/events/presentation/event_detail_providers.dart';
+import 'package:tore/features/events/presentation/event_interest_card.dart';
 import 'package:tore/features/events/presentation/event_detail_screen.dart';
 import 'package:tore/shared/cache/cache_store.dart';
 
@@ -94,6 +95,7 @@ void main() {
           networkStatusProvider.overrideWithValue(network),
           eventDetailRepositoryProvider.overrideWithValue(repository),
           eventDetailProvider(12).overrideWith((ref) async => detail),
+          eventInterestProvider(12).overrideWith((ref) async => null),
         ],
         child: const MaterialApp(home: EventDetailScreen(eventId: 12)),
       ),

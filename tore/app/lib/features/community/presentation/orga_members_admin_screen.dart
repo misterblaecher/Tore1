@@ -119,7 +119,7 @@ class _OrgaMembersAdminScreenState
                                                   widget.orgId));
                                         }
                                       : null,
-                                  child: const Text('Approve'),
+                                  child: const Text('Accepter'),
                                 ),
                                 TextButton(
                                   onPressed: canWriteNow
@@ -140,7 +140,7 @@ class _OrgaMembersAdminScreenState
                                                   widget.orgId));
                                         }
                                       : null,
-                                  child: const Text('Reject'),
+                                  child: const Text('Refuser'),
                                 ),
                               ])
                             : leftTab

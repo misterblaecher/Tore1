@@ -595,7 +595,7 @@ def _latest_stats(db: Session, org_id: int, *, allow_finance: bool) -> dict[str,
     scans = int(db.scalar(select(func.count()).select_from(EntryScanLog).where(EntryScanLog.event_id == latest.id)) or 0)
     if not allow_finance:
         return {"event": _event_payload(latest), "canReadFinance": False, "entries": entries, "scans": scans, "revenueCents": None, "costsCents": None, "resultCents": None}
-    revenue = int(db.scalar(select(func.coalesce(func.sum(Order.total_cents), 0)).where(Order.event_id == latest.id)) or 0)
+    revenue = int(db.scalar(select(func.coalesce(func.sum(Order.total_cents), 0)).where(Order.event_id == latest.id, func.upper(Order.status).notin_(["CANCELLED", "CANCELED"]))) or 0)
     costs = int(db.scalar(select(func.coalesce(func.sum(EventCost.amount_cents), 0)).where(EventCost.event_id == latest.id)) or 0)
     return {"event": _event_payload(latest), "canReadFinance": True, "entries": entries, "scans": scans, "revenueCents": revenue, "costsCents": costs, "resultCents": revenue - costs}
 

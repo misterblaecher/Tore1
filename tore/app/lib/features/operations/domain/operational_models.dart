@@ -1,3 +1,5 @@
+import '../../../shared/utils/api_date.dart';
+
 enum OperationalMode { user, orga, bar }
 
 class ScopedCapability {
@@ -48,7 +50,7 @@ class ScopedCapability {
       role: (json['role'] ?? '').toString().toUpperCase(),
       actions: strings(json['actions']),
       source: (json['source'] ?? '').toString(),
-      expiresAt: DateTime.tryParse(json['expires_at']?.toString() ?? ''),
+      expiresAt: parseApiDate(json['expires_at']),
       event: map(json['event']),
       bar: map(json['bar']),
     );
@@ -99,7 +101,7 @@ class OperationalCapabilities {
       bars: capabilities(json['bars'])
           .where((item) => item.isBar)
           .toList(growable: false),
-      evaluatedAt: DateTime.tryParse(json['evaluated_at']?.toString() ?? ''),
+      evaluatedAt: parseApiDate(json['evaluated_at']),
     );
   }
 }

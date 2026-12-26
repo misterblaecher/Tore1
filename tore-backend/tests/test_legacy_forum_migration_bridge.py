@@ -40,7 +40,7 @@ def test_empty_database_upgrades_to_single_head(tmp_path, monkeypatch):
 
     command.upgrade(config, "head")
 
-    assert _version(database) == _head(config) == "0030_distributed_rate_limits"
+    assert _version(database) == _head(config) == "0031_product_roadmap_v2"
 
 
 def test_0024_upgrades_to_head(tmp_path, monkeypatch):

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/app_context/app_context.dart';
 import '../../../core/network/network_state_provider.dart';
 import '../../../core/perf/prefetch.dart';
+import '../../../shared/utils/api_date.dart';
 import '../../../state.dart';
 
 class ActiveEventContext {
@@ -137,8 +138,7 @@ class ActiveEventContextController
             canCreateBets: permissionsJson['canCreateBets'] == true,
             canResolveBets: permissionsJson['canResolveBets'] == true,
           ),
-          lastUpdatedAt: _readDateTime(
-              payload['lastUpdatedAt'] ?? payload['lastStateUpdatedAt']),
+          lastUpdatedAt: parseApiDate(payload['serverTime']),
         ),
       );
       prefetchEventEssentials(
@@ -173,12 +173,6 @@ class ActiveEventContextController
     _pollTimer?.cancel();
     if (_eventId == null || _loadingEventId == _eventId) return;
     _pollTimer = Timer(_nextInterval(), () => unawaited(refresh()));
-  }
-
-  DateTime? _readDateTime(Object? value) {
-    final raw = value?.toString();
-    if (raw == null || raw.isEmpty) return null;
-    return DateTime.tryParse(raw);
   }
 
   @override

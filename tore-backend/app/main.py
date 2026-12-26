@@ -20,6 +20,13 @@ from app.routers.forum_notifications import router as notifications
 from app.routers.forum_directory import router as directory
 from app.services.event_cohosting_operational import install_cohost_operational_access
 from app.routers.web_auth import router as web_auth
+from app.routers.bapteme_organisation import router as bapteme_organisation
+from app.routers.content_reports import router as content_reports
+from app.routers.event_interests import router as event_interests
+from app.routers.forum_archives import router as structured_archives
+from app.routers.map_points import router as map_points
+from app.routers.rewards import router as rewards
+from app.routers.safety_location import router as safety_location
 
 _REPLACED={("POST","/orgas"),("GET","/orgas/{org_id}"),("PUT","/orgas/{org_id}"),("PATCH","/forum/structures/{slug}/visibility")}
 _MODULES={"app.legacy.monolith","app.routers.forum"}
@@ -75,5 +82,8 @@ def create_app():
         from app.routers.forum_events import router as events
         app.include_router(events)
     if not _has(app,"POST","/auth/web/refresh"): app.include_router(web_auth)
+    if not getattr(app.state,"roadmap_v2_installed",False):
+        for router in (event_interests,safety_location,map_points,rewards,content_reports,bapteme_organisation,structured_archives): app.include_router(router)
+        app.state.roadmap_v2_installed=True
     run_startup(app); return app
 __all__=["create_app"]

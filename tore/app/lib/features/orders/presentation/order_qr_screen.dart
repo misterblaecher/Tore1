@@ -11,6 +11,8 @@ import '../../../core/network/api_exception.dart';
 import '../../../shared/utils/runtime_write_guard.dart';
 import '../../../shared/widgets/service_limited_banner.dart';
 import 'order_status_live_screen.dart';
+import '../../../shared/utils/api_date.dart';
+import '../../../shared/utils/credits_label.dart';
 
 class OrderQrScreen extends ConsumerStatefulWidget {
   const OrderQrScreen(
@@ -57,9 +59,7 @@ class _OrderQrScreenState extends ConsumerState<OrderQrScreen> {
       final payload = await api.issueOrderClientQr(
           orderId: widget.orderId, idempotencyKey: requestKey);
       final raw = (payload['qr_raw'] ?? '').toString();
-      final expires =
-          DateTime.tryParse((payload['expires_at'] ?? '').toString())
-              ?.toLocal();
+      final expires = parseApiDate(payload['expires_at']);
       final ttl = payload['ttl_seconds'] is num
           ? (payload['ttl_seconds'] as num).toInt()
           : null;
@@ -95,7 +95,7 @@ class _OrderQrScreenState extends ConsumerState<OrderQrScreen> {
         _timer?.cancel();
         setState(() {
           _remaining = 0;
-          _error = 'QR expiré. Regénère un nouveau QR.';
+          _error = 'QR expiré. Demande un nouveau QR.';
         });
       } else {
         setState(() => _remaining = left);
@@ -192,7 +192,7 @@ class _OrderQrScreenState extends ConsumerState<OrderQrScreen> {
   Widget build(BuildContext context) {
     final accent = _isExpired ? Colors.redAccent : Colors.greenAccent;
     return Scaffold(
-      appBar: AppBar(title: const Text('Order QR')),
+      appBar: AppBar(title: const Text('Ma commande')),
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -212,7 +212,7 @@ class _OrderQrScreenState extends ConsumerState<OrderQrScreen> {
             const SizedBox(height: 12),
             if (widget.estimatedTickets != null)
               Text(
-                'Total estimé: 🎟️ ${widget.estimatedTickets} Credits',
+                'Total estimé: 🎟️ ${creditsLabel(widget.estimatedTickets!)}',
                 textAlign: TextAlign.center,
               ),
             const SizedBox(height: 20),
@@ -298,7 +298,7 @@ class _OrderQrScreenState extends ConsumerState<OrderQrScreen> {
                       }
                     },
               icon: const Icon(Icons.copy_all_outlined),
-              label: const Text('Copier le deeplink'),
+              label: const Text('Copier le lien'),
             ),
             OutlinedButton.icon(
               onPressed: () {
@@ -309,14 +309,14 @@ class _OrderQrScreenState extends ConsumerState<OrderQrScreen> {
                 );
               },
               icon: const Icon(Icons.track_changes_outlined),
-              label: const Text('Suivi live'),
+              label: const Text('Suivre ma commande'),
             ),
             ElevatedButton.icon(
               onPressed: (_loading || _isRateLimited) ? null : () => _issueQr(),
               icon: const Icon(Icons.refresh),
               label: Text(_isRateLimited
                   ? 'Réessaie dans ${_cooldownLeft}s'
-                  : 'Regénérer'),
+                  : 'Nouveau QR'),
             ),
             const SizedBox(height: 8),
           ],

@@ -1,0 +1,12 @@
+# Serveur de dev Flutter web : relaie les appels API depuis la même adresse que
+# l'app, pour que le navigateur les accepte.
+server:
+  proxy:
+    # Lancer-Tore.cmd : backend Render.
+    - target: "https://tore-api.onrender.com/"
+      prefix: "/tore-api/"
+      replace: "/"
+    # Lancer-Tore-Demo.cmd : backend de démo local.
+    - target: "http://127.0.0.1:8010/"
+      prefix: "/demo-api/"
+      replace: "/"

@@ -50,10 +50,12 @@ class NetworkStateController extends StateNotifier<NetworkSnapshot> {
 
   final Ref ref;
   Timer? _pollTimer;
+  Timer? _recheckTimer;
 
   @override
   void dispose() {
     _pollTimer?.cancel();
+    _recheckTimer?.cancel();
     super.dispose();
   }
 
@@ -62,6 +64,7 @@ class NetworkStateController extends StateNotifier<NetworkSnapshot> {
     try {
       final result = await ref.read(healthRepositoryProvider).pingWithPolicy(
           maxRetries: 1, receiveTimeout: const Duration(seconds: 30));
+      if (!mounted) return;
       final latency = DateTime.now().difference(started);
       if (result.reachability == HealthReachability.offlineConfirmed) {
         _registerFailure('socket_offline');
@@ -81,6 +84,11 @@ class NetworkStateController extends StateNotifier<NetworkSnapshot> {
               : 'high_latency',
           consecutiveFailures: 0,
         );
+        // Un serveur qui se réveille est lent une seule fois : on revérifie
+        // vite au lieu de bloquer les actions jusqu'au prochain tour.
+        _recheckTimer?.cancel();
+        _recheckTimer =
+            Timer(const Duration(seconds: 5), () => unawaited(refresh()));
         return;
       }
       state = state.copyWith(

@@ -434,16 +434,17 @@ class DaCard extends StatelessWidget {
     final content = Padding(padding: padding, child: child);
     return Container(
       decoration: DaDecor.card(highlight: highlight, radius: radius),
-      child: onTap == null
-          ? content
-          : Material(
-              color: Colors.transparent,
-              child: InkWell(
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(radius),
+        child: onTap == null
+            ? content
+            : InkWell(
                 borderRadius: BorderRadius.circular(radius),
                 onTap: onTap,
                 child: content,
               ),
-            ),
+      ),
     );
   }
 }

@@ -1,3 +1,5 @@
+import '../../shared/utils/api_date.dart';
+
 class SafetyBuddyRef {
   const SafetyBuddyRef({required this.id, this.displayNameMasked});
 
@@ -31,10 +33,10 @@ class SafetyHistoryItem {
     return SafetyHistoryItem(
       type: (json['type'] ?? '').toString().toUpperCase(),
       createdAt:
-          DateTime.tryParse((json['createdAt'] ?? '').toString())?.toUtc() ??
+          parseApiDate(json['createdAt'])?.toUtc() ??
               DateTime.now().toUtc(),
       resolvedAt:
-          DateTime.tryParse((json['resolvedAt'] ?? '').toString())?.toUtc(),
+          parseApiDate(json['resolvedAt'])?.toUtc(),
     );
   }
 

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from typing import Optional
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from pydantic import BaseModel, Field
@@ -11,6 +12,7 @@ from models import AppUser, OrganizationMembership, StructureDiscussionCategory,
 from app.forum_acl_models import StructureChannelAcl, StructureChannelAclGrant
 from app.legacy.monolith import get_current_user
 from app.deps.db import get_db
+from app.models.notifications import StructureNotification
 from app.models.structure_rbac import StructureRole
 from app.routers.forum import DiscussionActionIn, DiscussionCreateIn, _can_view, _discussion_payload, _document_payload, _save_idem, _structure_or_404, _write_idem
 from app.services.audit_service import write_audit_log
@@ -29,6 +31,42 @@ class AclUpdateIn(BaseModel):
 
 def _ctx(db: Session, org_id: int, user: AppUser):
     return capabilities_for_user(db, org_id, user.id)
+
+
+def _notify_mentions(db: Session, org_id: int, slug: str, channel, post, author: AppUser) -> None:
+    """« @Nom » prévient le membre, s'il a accès au salon."""
+    text = f"{post.title}\n{post.body}".casefold()
+    if "@" not in text:
+        return
+    stamp = now_utc()
+    members = (
+        db.query(OrganizationMembership, AppUser)
+        .join(AppUser, AppUser.id == OrganizationMembership.user_id)
+        .filter(
+            OrganizationMembership.organization_id == org_id,
+            OrganizationMembership.status == "ACTIVE",
+            OrganizationMembership.revoked_at.is_(None),
+            or_(OrganizationMembership.ends_at.is_(None), OrganizationMembership.ends_at > stamp),
+            AppUser.id != author.id,
+        )
+        .all()
+    )
+    for membership, member in members:
+        name = (member.display_name or "").strip()
+        if len(name) < 2 or not re.search(rf"@{re.escape(name.casefold())}(?!\w)", text):
+            continue
+        if not can_read(db, channel, membership):
+            continue
+        db.add(StructureNotification(
+            organization_id=org_id,
+            user_id=member.id,
+            type="MENTION",
+            title=f"{author.display_name or 'Un membre'} t'a mentionné",
+            body=post.title,
+            target_path=f"/forum/structures/{slug}/discussions",
+            target_permission="discussion.read",
+            target_id=str(post.id),
+        ))
 
 
 def _channel(db: Session, org_id: int, channel_id: int):
@@ -183,6 +221,7 @@ def create_discussion(slug: str, payload: DiscussionCreateIn, user: AppUser = De
     row = StructureDiscussionPost(organization_id=org.id, channel_id=channel.id, parent_id=payload.parent_id, document_ids=list(set(payload.document_ids)), title=payload.title.strip(), body=payload.body.strip(), created_by_user_id=user.id, created_at=now_utc(), updated_at=now_utc())
     db.add(row)
     db.flush()
+    _notify_mentions(db, org.id, org.slug, channel, row, user)
     response = _discussion_payload(db, row, actor)
     _save_idem(db, user, f"forum_discussion_create:{org.id}", key, response)
     write_audit_log(

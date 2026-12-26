@@ -1,3 +1,5 @@
+import '../../shared/utils/api_date.dart';
+
 class BroadcastItem {
   const BroadcastItem({
     required this.id,
@@ -16,7 +18,7 @@ class BroadcastItem {
       id: (json['id'] as num?)?.toInt() ?? 0,
       message: (json['message'] ?? '').toString(),
       level: (json['level'] ?? 'info').toString(),
-      createdAt: DateTime.tryParse((json['created_at'] ?? '').toString()) ??
+      createdAt: parseApiDate(json['created_at']) ??
           DateTime.now(),
     );
   }

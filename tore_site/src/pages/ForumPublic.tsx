@@ -6,6 +6,7 @@ import ForumPage from "./Forum";
 import { apiFetch, ApiError } from "@/lib/api";
 import { resolveStructureBranding } from "@/lib/structure-branding";
 import { StructureClaimAction } from "@/components/forum/StructureClaimAction";
+import { ReportButton } from "@/components/StructureReports";
 import "@/styles/forum.css";
 import "@/styles/structure-branding.css";
 
@@ -107,7 +108,7 @@ function PublicStructure({ slug }: { slug: string }) {
             <div className="forum-public-logo" style={{ backgroundImage: structure.logoUrl ? `url(${structure.logoUrl})` : undefined }}>{!structure.logoUrl ? structure.name.slice(0, 1).toUpperCase() : null}</div>
             <div><span className="forum-eyebrow">Page officielle TORÈ · {structure.type}</span><h1>{structure.name}</h1><p>{structure.description || "Structure officielle de la communauté TORÈ."}</p>{structure.city ? <span className="forum-location"><MapPin size={14} /> {structure.city}{structure.address ? ` · ${structure.address}` : ""}</span> : null}</div>
           </div>
-          <div className="forum-public-hero__actions"><Link className="forum-button forum-button--primary" style={{ background: branding.primary, borderColor: branding.primary, color: branding.primaryText }} to={`/forum/structures/${structure.slug}/dashboard`}>Espace membre <ArrowRight size={16} /></Link><StructureClaimAction structureId={structure.id} structureName={structure.name} /></div>
+          <div className="forum-public-hero__actions"><Link className="forum-button forum-button--primary" style={{ background: branding.primary, borderColor: branding.primary, color: branding.primaryText }} to={`/forum/structures/${structure.slug}/dashboard`}>Espace membre <ArrowRight size={16} /></Link><StructureClaimAction structureId={structure.id} structureName={structure.name} /><ReportButton slug={structure.slug} targetType="STRUCTURE" targetId={structure.id} /></div>
         </section>
 
         <div className="forum-public-stats"><div><strong>{stats?.operational.publicEvents ?? "Privé"}</strong><span>events publics</span></div><div><strong>{stats?.operational.members ?? "Privé"}</strong><span>membres visibles selon réglages</span></div><div><strong>{stats?.operational.publicAlbums ?? "Privé"}</strong><span>albums publiés</span></div></div>

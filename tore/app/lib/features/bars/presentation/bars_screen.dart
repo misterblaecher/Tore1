@@ -1,164 +1,277 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:tore/theme/theme.dart';
-import 'package:tore/ui/components/components.dart';
 
 import '../../../core/app_context/app_context.dart';
 import '../../../core/network/error_mapper.dart';
 import '../../../shared/models/bar.dart';
 import '../../../shared/widgets/public_media.dart';
+import '../../../theme/da.dart';
+import '../../../ui/da/da_widgets.dart';
 import 'bar_detail_screen.dart';
+import 'bar_labels.dart';
 import 'bars_providers.dart';
 
+/// Onglet « Bars » : grille de cartes compactes (roadmap UI USER, § 4).
 class BarsScreen extends ConsumerWidget {
   const BarsScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final barsAsync = ref.watch(barsFutureProvider);
+    // La carte grandit avec la taille de texte du téléphone.
+    final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    final grid = SliverGridDelegateWithMaxCrossAxisExtent(
+      maxCrossAxisExtent: 240,
+      mainAxisSpacing: 12,
+      crossAxisSpacing: 12,
+      mainAxisExtent: 96 + 86 * textScale,
+    );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Bars')),
+      backgroundColor: DaColors.bg,
       body: RefreshIndicator(
         onRefresh: () async => ref.refresh(barsFutureProvider.future),
-        child: barsAsync.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (error, _) => ListView(
-            children: [
-              const SizedBox(height: 80),
-              const Center(child: Text('Impossible de charger les bars.')),
-              const SizedBox(height: 8),
-              Center(
-                child: Text(
-                  ErrorMapper.message(error),
-                  style: ToreType.meta.copyWith(color: ToreSemantic.textMuted),
-                  textAlign: TextAlign.center,
-                ),
+        child: CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
+            const SliverPadding(
+              padding: EdgeInsets.fromLTRB(16, 12, 16, 16),
+              sliver: SliverToBoxAdapter(
+                child: Text('BARS', style: DaText.screenTitle),
               ),
-            ],
-          ),
-          data: (result) {
-            final bars = result.items;
-            if (bars.isEmpty) {
-              return ListView(
-                children: const [
-                  SizedBox(height: 80),
-                  Center(child: Text('Aucun bar disponible.')),
-                ],
-              );
-            }
-
-            return ListView(
-              padding: const EdgeInsets.all(ToreSpace.s4),
-              children: [
-                if (result.fromCache)
-                  const Card(
-                    child: ListTile(
-                      leading: Icon(Icons.cloud_off_outlined),
-                      title: Text('Bars affichés depuis le cache'),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+              sliver: barsAsync.when(
+                loading: () => SliverGrid.builder(
+                  gridDelegate: grid,
+                  itemCount: 6,
+                  itemBuilder: (_, __) => const _BarSkeleton(),
+                ),
+                error: (error, _) => SliverToBoxAdapter(
+                  child: DaEmptyState(
+                    icon: Icons.wifi_off_outlined,
+                    title: 'Impossible de charger les bars.',
+                    message: ErrorMapper.message(error),
+                    action: DaButton.outlineGold(
+                      label: 'Réessayer',
+                      icon: Icons.refresh,
+                      onPressed: () => ref.invalidate(barsFutureProvider),
                     ),
                   ),
-                for (final bar in bars) ...[
-                  _BarCompactCard(bar: bar),
-                  const SizedBox(height: ToreSpace.s3),
-                ],
-              ],
-            );
-          },
+                ),
+                data: (result) {
+                  final bars = result.items;
+                  if (bars.isEmpty) {
+                    return const SliverToBoxAdapter(
+                      child: DaEmptyState(
+                        icon: Icons.local_bar_outlined,
+                        title: 'Aucun bar disponible.',
+                      ),
+                    );
+                  }
+                  return SliverMainAxisGroup(
+                    slivers: [
+                      if (result.fromCache)
+                        const SliverToBoxAdapter(
+                          child: Padding(
+                            padding: EdgeInsets.only(bottom: 12),
+                            child: DaTag(
+                              icon: Icons.cloud_off_outlined,
+                              label: 'Hors ligne : liste enregistrée',
+                            ),
+                          ),
+                        ),
+                      SliverGrid.builder(
+                        gridDelegate: grid,
+                        itemCount: bars.length,
+                        itemBuilder: (_, index) => BarCard(bar: bars[index]),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-class _BarCompactCard extends ConsumerWidget {
-  const _BarCompactCard({required this.bar});
+class _BarSkeleton extends StatelessWidget {
+  const _BarSkeleton();
+
+  @override
+  Widget build(BuildContext context) => Container(
+        decoration: DaDecor.card(),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Expanded(
+              child: SizedBox(
+                width: double.infinity,
+                child: ColoredBox(color: DaColors.surfaceHigh),
+              ),
+            ),
+            for (final width in const [110.0, 70.0])
+              Container(
+                width: width,
+                height: 12,
+                margin: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+                decoration: BoxDecoration(
+                  color: DaColors.surfaceHigh,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+              ),
+            const SizedBox(height: 16),
+          ],
+        ),
+      );
+}
+
+class BarCard extends ConsumerWidget {
+  const BarCard({super.key, required this.bar});
 
   final Bar bar;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final status = bar.status?.toUpperCase();
-    final metadata = [bar.district, bar.style]
+    final meta = [bar.distanceLabel, bar.district ?? bar.city, bar.style]
         .whereType<String>()
         .where((value) => value.trim().isNotEmpty)
         .join(' · ');
-    final ticker = bar.tickerLine ?? bar.lastEvent;
+    final icons = bar.modules
+        .map(barModuleIcon)
+        .whereType<IconData>()
+        .toSet()
+        .take(5)
+        .toList();
 
-    return InkWell(
-      borderRadius: BorderRadius.circular(ToreRadii.md),
-      onTap: () {
-        ref.read(appContextProvider.notifier).setBar(
-              barId: bar.id,
-              barName: bar.name,
-            );
-        Navigator.of(context).push(MaterialPageRoute(
-          builder: (_) => BarDetailScreen(
-            barId: bar.id,
-          ),
-        ));
-      },
-      child: ToreCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            PublicMedia(
-              imageUrl: bar.bannerUrl,
-              height: 100,
-              icon: Icons.local_bar_outlined,
-              borderRadius:
-                  const BorderRadius.all(Radius.circular(ToreRadii.sm)),
-            ),
-            const SizedBox(height: ToreSpace.s3),
-            ToreListRow(
-              title: bar.name,
-              subtitle: metadata.isEmpty
-                  ? (bar.city.isEmpty ? null : bar.city)
-                  : metadata,
-              trailing: const Icon(Icons.chevron_right),
-            ),
-            const ToreDivider(),
-            const SizedBox(height: ToreSpace.s2),
-            Row(
-              children: [
-                if (bar.distanceLabel != null)
-                  Padding(
-                    padding: const EdgeInsets.only(right: ToreSpace.s2),
-                    child: Text(bar.distanceLabel!, style: ToreType.monoMetric),
-                  ),
-                if (status != null)
-                  ToreChip(
-                    label: status,
-                    variant: _variantForStatus(status),
-                  ),
-              ],
-            ),
-            if (ticker != null) ...[
-              const SizedBox(height: ToreSpace.s2),
-              Text(
-                ticker,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style:
-                    ToreType.meta.copyWith(color: ToreSemantic.textSecondary),
+    final card = Container(
+      decoration: DaDecor.card(highlight: bar.isLive),
+      clipBehavior: Clip.antiAlias,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: bar.isClosed
+              ? null
+              : () {
+                  ref
+                      .read(appContextProvider.notifier)
+                      .setBar(barId: bar.id, barName: bar.name);
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => BarDetailScreen(barId: bar.id),
+                    ),
+                  );
+                },
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: LayoutBuilder(
+                        builder: (_, box) => PublicMedia(
+                          imageUrl: bar.bannerUrl,
+                          height: box.maxHeight,
+                          icon: Icons.local_bar_outlined,
+                          borderRadius: BorderRadius.zero,
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      left: 8,
+                      top: 8,
+                      right: 8,
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: _StatusBadge(bar: bar),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      bar.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: DaText.cardTitle.copyWith(fontSize: 18),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      meta,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: DaText.small,
+                    ),
+                    if (icons.isNotEmpty) ...[
+                      const SizedBox(height: 7),
+                      Row(
+                        children: [
+                          for (final icon in icons)
+                            Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child:
+                                  Icon(icon, size: 15, color: DaColors.gold),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
               ),
             ],
-          ],
+          ),
         ),
       ),
     );
-  }
 
-  ToreChipVariant _variantForStatus(String status) {
-    switch (status) {
-      case 'OPEN':
-        return ToreChipVariant.ok;
-      case 'LIVE':
-        return ToreChipVariant.live;
-      case 'CLOSED':
-        return ToreChipVariant.closed;
-      default:
-        return ToreChipVariant.info;
-    }
+    return Semantics(
+      button: true,
+      enabled: !bar.isClosed,
+      child: bar.isClosed ? Opacity(opacity: 0.45, child: card) : card,
+    );
+  }
+}
+
+class _StatusBadge extends StatelessWidget {
+  const _StatusBadge({required this.bar});
+
+  final Bar bar;
+
+  @override
+  Widget build(BuildContext context) {
+    final planned = bar.status?.toUpperCase() == 'OPEN';
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        color: bar.isLive
+            ? DaColors.red
+            : DaColors.bg.withValues(alpha: 0.82),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        barStatusLabel(bar.status),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: DaText.label.copyWith(
+          fontSize: 11.5,
+          color: bar.isLive
+              ? Colors.white
+              : planned
+                  ? DaColors.goldBright
+                  : DaColors.textSoft,
+        ),
+      ),
+    );
   }
 }

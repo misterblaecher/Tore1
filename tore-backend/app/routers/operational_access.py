@@ -22,7 +22,7 @@ from app.services.operational_access_service import (
     require_event_action,
     update_event_runtime_state,
 )
-from app.services.orders_service import transition_order_status_idempotent
+from app.services.orders_service import change_order_item, transition_order_status_idempotent
 from app.services.p3_common import ensure_event_action_allowed
 
 
@@ -427,9 +427,29 @@ def bar_ops_orders(
     return {"items": [{
         "id": order.id, "bar_id": order.bar_id, "event_id": order.event_id,
         "status": order.status, "total_tickets": int(order.total_tickets or 0),
-        "items": [{"name": item.name_snapshot, "qty": item.qty} for item in order.items],
+        "items": [{"id": item.id, "name": item.name_snapshot, "qty": item.qty} for item in order.items],
         "created_at": order.created_at.isoformat(), "updated_at": order.updated_at.isoformat(),
     } for order in rows], "server_time": now_utc().isoformat()}
+
+
+class OrderItemChangeIn(BaseModel):
+    substitute_menu_item_id: Optional[int] = None
+    reason: str = Field(min_length=2, max_length=240)
+
+
+@router.post("/ops/bars/{bar_id}/orders/{order_id}/items/{item_id}/change")
+def bar_ops_order_item_change(
+    bar_id: int, order_id: int, item_id: int, payload: OrderItemChangeIn,
+    idempotency_key: Optional[str] = Header(default=None, alias="Idempotency-Key"),
+    user: AppUser = Depends(current_app_user), db: Session = Depends(get_db),
+):
+    capability = require_bar_action(db, user, bar_id, "bar.manage_orders")
+    return change_order_item(
+        db, order_id=order_id, bar_id=bar_id, item_id=item_id,
+        substitute_menu_item_id=payload.substitute_menu_item_id, reason=payload.reason,
+        idempotency_key=ensure_idempotency_key(idempotency_key),
+        actor_user_id=user.id, actor_role=capability["role"],
+    )
 
 
 @router.post("/ops/bars/{bar_id}/orders/{order_id}/transition")

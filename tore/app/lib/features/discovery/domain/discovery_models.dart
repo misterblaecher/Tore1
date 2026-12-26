@@ -1,3 +1,5 @@
+import '../../../shared/utils/api_date.dart';
+
 enum DiscoveryStatus { all, live, tonight, upcoming }
 
 extension DiscoveryStatusQuery on DiscoveryStatus {
@@ -124,6 +126,7 @@ class DiscoveryEvent {
     this.venue,
     this.hostName,
     this.hostType,
+    this.hostId,
     this.shortDescription,
     this.bannerUrl,
     this.thumbnailUrl,
@@ -151,6 +154,9 @@ class DiscoveryEvent {
   final String? venue;
   final String? hostName;
   final String? hostType;
+
+  /// Identifiant de la structure hôte (null pour un hôte particulier).
+  final int? hostId;
   final String? shortDescription;
   final String? bannerUrl;
   final String? thumbnailUrl;
@@ -175,10 +181,10 @@ class DiscoveryEvent {
       id: (json['id'] as num?)?.toInt() ?? 0,
       name: (json['name'] ?? '').toString(),
       startsAt:
-          DateTime.tryParse((json['starts_at'] ?? '').toString())?.toLocal() ??
+          parseApiDate(json['starts_at']) ??
               DateTime.fromMillisecondsSinceEpoch(0),
       endsAt:
-          DateTime.tryParse((json['ends_at'] ?? '').toString())?.toLocal() ??
+          parseApiDate(json['ends_at']) ??
               DateTime.fromMillisecondsSinceEpoch(0),
       status: (json['status'] ?? 'UPCOMING').toString(),
       eventState: (json['eventState'] ?? 'LIVE').toString(),
@@ -193,6 +199,7 @@ class DiscoveryEvent {
       venue: _optionalText(json['venue']),
       hostName: _optionalText(host['name']),
       hostType: _optionalText(host['type']),
+      hostId: int.tryParse((host['id'] ?? '').toString()),
       shortDescription: _optionalText(json['shortDescription']),
       bannerUrl: _httpUrl(json['bannerUrl']),
       thumbnailUrl: _httpUrl(json['thumbnailUrl']),

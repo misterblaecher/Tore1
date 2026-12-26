@@ -11,6 +11,7 @@ import '../../../shared/utils/runtime_write_guard.dart';
 import '../../../shared/utils/write_gate.dart';
 import 'music_admin_panel_screen.dart';
 import 'music_vote_models.dart';
+import '../../../shared/utils/api_date.dart';
 
 class MusicVoteScreen extends ConsumerStatefulWidget {
   const MusicVoteScreen({super.key, required this.eventId});
@@ -154,7 +155,7 @@ class _MusicVoteScreenState extends ConsumerState<MusicVoteScreen> {
   String _countdown(Map<String, dynamic> round) {
     final endsAtRaw = round['endsAt']?.toString();
     if (endsAtRaw == null) return '--:--';
-    final endsAt = DateTime.tryParse(endsAtRaw)?.toLocal();
+    final endsAt = parseApiDate(endsAtRaw);
     if (endsAt == null) return '--:--';
     final remaining = endsAt.difference(_now);
     if (remaining.isNegative) return '00:00';

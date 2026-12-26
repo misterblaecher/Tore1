@@ -33,8 +33,8 @@ void main() {
 
     expect(find.text('Calendrier guindaille'), findsOneWidget);
     expect(find.text('Aujourd’hui'), findsOneWidget);
-    expect(find.text('Semaine'), findsOneWidget);
-    expect(find.text('Mois'), findsOneWidget);
+    expect(find.text('7 jours'), findsOneWidget);
+    expect(find.text('1 mois'), findsOneWidget);
   });
 
   testWidgets('event card opens Event Detail before any join action',

@@ -1,5 +1,3 @@
-import 'package:flutter/material.dart';
-
 import 'da.dart';
 
 /// Ancienne palette « marché » conservée pour compatibilité.

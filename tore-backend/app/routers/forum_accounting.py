@@ -10,7 +10,7 @@ from __future__ import annotations
 import csv
 import io
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, Header, HTTPException, Response
 from pydantic import BaseModel, Field
 from datetime import datetime
 from sqlalchemy import func, select
@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 from models import AppUser, Event, EventCost, EventStructure, Order
 from app.legacy.monolith import get_current_user
 from app.deps.db import get_db
-from app.routers.forum import _structure_or_404
+from app.routers.forum import _save_idem, _structure_or_404, _write_idem
 from app.services.structure_rbac import require_capability
 from app.models.accounting import StructureBudget, BudgetCategory, AccountingEntry
 from app.services.audit_service import write_audit_log
@@ -57,13 +57,18 @@ def _assert_mutable(budget):
     if budget.status == "LOCKED":
         raise HTTPException(409, detail={"reason": "ACCOUNTING_LOCKED"})
 
+def _replay(db, user, action, header):
+    """Une écriture renvoyée deux fois par le réseau n'est comptée qu'une fois."""
+    return _write_idem(db, user, action, header) if header else (None, None)
+
+
 def _entry_payload(row):
     return {"id": row.id, "budgetId": row.budget_id, "eventId": row.event_id, "category": row.category, "entryType": row.entry_type, "amountCents": row.amount_cents, "entryDate": row.entry_date.isoformat(), "notes": row.notes, "attachmentUrl": row.attachment_url}
 
 
 def _event_accounting(db: Session, event: Event) -> dict:
     revenue = int(db.scalar(
-        select(func.coalesce(func.sum(Order.total_cents), 0)).where(Order.event_id == event.id)
+        select(func.coalesce(func.sum(Order.total_cents), 0)).where(Order.event_id == event.id, func.upper(Order.status).notin_(["CANCELLED", "CANCELED"]))
     ) or 0)
     costs = int(db.scalar(
         select(func.coalesce(func.sum(EventCost.amount_cents), 0)).where(EventCost.event_id == event.id)
@@ -117,11 +122,18 @@ def accounting_workspace(slug: str, user: AppUser = Depends(get_current_user), d
     return {"budgets": [{"id": b.id, "name": b.name, "period": b.period, "status": b.status, "notes": b.notes} for b in budgets], "entries": [_entry_payload(e) for e in db.query(AccountingEntry).filter_by(organization_id=org.id).order_by(AccountingEntry.entry_date.desc()).limit(500).all()]}
 
 @router.post("/structures/{slug}/accounting/budgets")
-def create_budget(slug: str, payload: BudgetIn, user: AppUser = Depends(get_current_user), db: Session = Depends(get_db)):
+def create_budget(slug: str, payload: BudgetIn, user: AppUser = Depends(get_current_user), db: Session = Depends(get_db), idempotency_key: str | None = Header(default=None, alias="Idempotency-Key")):
     org = _structure_or_404(db, slug); require_capability(db, org.id, user, "finance.write")
+    key, previous = _replay(db, user, f"forum_budget_create:{org.id}", idempotency_key)
+    if previous is not None:
+        return previous
     row = StructureBudget(organization_id=org.id, name=payload.name.strip(), period=payload.period, notes=payload.notes, created_by_user_id=user.id)
-    db.add(row); db.commit(); db.refresh(row)
-    return {"id": row.id, "name": row.name, "period": row.period, "status": row.status}
+    db.add(row); db.flush()
+    response = {"id": row.id, "name": row.name, "period": row.period, "status": row.status}
+    if key:
+        _save_idem(db, user, f"forum_budget_create:{org.id}", key, response)
+    db.commit()
+    return response
 
 @router.post("/structures/{slug}/accounting/budgets/{budget_id}/categories")
 def create_category(slug: str, budget_id: int, payload: CategoryIn, user: AppUser = Depends(get_current_user), db: Session = Depends(get_db)):
@@ -130,8 +142,11 @@ def create_category(slug: str, budget_id: int, payload: CategoryIn, user: AppUse
     return {"id": row.id, "name": row.name, "budgetCents": row.budget_cents, "notes": row.notes}
 
 @router.post("/structures/{slug}/accounting/entries")
-def create_entry(slug: str, payload: EntryIn, user: AppUser = Depends(get_current_user), db: Session = Depends(get_db)):
+def create_entry(slug: str, payload: EntryIn, user: AppUser = Depends(get_current_user), db: Session = Depends(get_db), idempotency_key: str | None = Header(default=None, alias="Idempotency-Key")):
     org = _structure_or_404(db, slug); require_capability(db, org.id, user, "finance.write")
+    key, previous = _replay(db, user, f"forum_entry_create:{org.id}", idempotency_key)
+    if previous is not None:
+        return previous
     budget = _budget(db, org.id, payload.budget_id) if payload.budget_id else None
     if budget: _assert_mutable(budget)
     if payload.event_id is not None:
@@ -156,7 +171,12 @@ def create_entry(slug: str, payload: EntryIn, user: AppUser = Depends(get_curren
         if not (is_owner or is_finance_cohost):
             raise HTTPException(status_code=404, detail="Event not found")
     row = AccountingEntry(organization_id=org.id, created_by_user_id=user.id, entry_date=payload.entry_date or datetime.utcnow(), **payload.model_dump(exclude={"entry_date"}))
-    db.add(row); db.flush(); write_audit_log(db, actor_partner_id=None, actor_user_id=user.id, actor_role=None, action="forum.accounting.entry.create", entity_type="accounting_entry", entity_id=str(row.id), event_id=payload.event_id, committee_id=None, bar_id=None, payload={"organization_id": org.id, "entry_type": row.entry_type, "amount_cents": row.amount_cents}); db.commit(); return _entry_payload(row)
+    db.add(row); db.flush(); write_audit_log(db, actor_partner_id=None, actor_user_id=user.id, actor_role=None, action="forum.accounting.entry.create", entity_type="accounting_entry", entity_id=str(row.id), event_id=payload.event_id, committee_id=None, bar_id=None, payload={"organization_id": org.id, "entry_type": row.entry_type, "amount_cents": row.amount_cents})
+    response = _entry_payload(row)
+    if key:
+        _save_idem(db, user, f"forum_entry_create:{org.id}", key, response)
+    db.commit()
+    return response
 
 @router.post("/structures/{slug}/accounting/budgets/{budget_id}/lifecycle")
 def transition_budget(slug: str, budget_id: int, status: str, reason: str, user: AppUser = Depends(get_current_user), db: Session = Depends(get_db)):
@@ -196,3 +216,21 @@ def export_accounting(slug: str, user: AppUser = Depends(get_current_user), db: 
             _safe_csv_text(row.notes or ""),
         ])
     return Response(content=output.getvalue(), media_type="text/csv", headers={"Content-Disposition": "attachment; filename=accounting.csv"})
+
+
+@router.get("/structures/{slug}/accounting/export.pdf")
+def export_accounting_pdf(slug: str, user: AppUser = Depends(get_current_user), db: Session = Depends(get_db)):
+    from app.services.pdf_service import euros, text_pdf
+
+    org = _structure_or_404(db, slug); require_capability(db, org.id, user, "finance.export")
+    rows = db.query(AccountingEntry).filter_by(organization_id=org.id).order_by(AccountingEntry.entry_date.asc(), AccountingEntry.id.asc()).all()
+    income = sum(row.amount_cents for row in rows if row.entry_type == "INCOME")
+    expense = sum(row.amount_cents for row in rows if row.entry_type == "EXPENSE")
+    lines = ["# Résumé", f"Recettes : {euros(income)}", f"Dépenses : {euros(expense)}", f"Solde : {euros(income - expense)}", "# Écritures"]
+    for row in rows:
+        sign = {"INCOME": "+", "EXPENSE": "-"}.get(row.entry_type, "(prévision) ")
+        note = f" - {row.notes}" if row.notes else ""
+        lines.append(f"{row.entry_date:%d/%m/%Y}  {sign}{euros(row.amount_cents)}  {row.category}{note}")
+    if not rows:
+        lines.append("Aucune écriture.")
+    return Response(content=text_pdf(f"Comptabilité - {org.name}", lines), media_type="application/pdf", headers={"Content-Disposition": "attachment; filename=accounting.pdf"})

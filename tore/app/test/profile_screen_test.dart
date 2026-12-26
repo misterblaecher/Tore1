@@ -55,6 +55,7 @@ void main() {
             ref, const AuthSessionState.authenticated(null))),
         ownerProfileProvider
             .overrideWith((_) async => const ProfileLoadResult(userProfile)),
+        appModulesProvider.overrideWith((_) async => const {}),
         affiliationsProvider.overrideWith((_) async => const [
               Affiliation(
                 id: 4,
@@ -74,7 +75,7 @@ void main() {
 
     expect(find.text('Alice'), findsOneWidget);
     expect(find.text('Cercle réel'), findsOneWidget);
-    expect(find.textContaining('BUREAU'), findsOneWidget);
+    expect(find.textContaining('Bureau'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Rôles et accès'), 300,
         scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
@@ -123,6 +124,7 @@ void main() {
             ref, const AuthSessionState.authenticated(null))),
         ownerProfileProvider
             .overrideWith((_) async => const ProfileLoadResult(userProfile)),
+        appModulesProvider.overrideWith((_) async => const {}),
         affiliationsProvider.overrideWith((_) async => const [
               Affiliation(
                 id: 4,

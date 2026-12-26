@@ -9,15 +9,15 @@ extension TickerFilterLabel on TickerFilter {
   String get label {
     switch (this) {
       case TickerFilter.all:
-        return 'Tous';
+        return 'Tout';
       case TickerFilter.prices:
-        return 'Prices';
+        return 'Prix';
       case TickerFilter.orders:
-        return 'Orders';
+        return 'Commandes';
       case TickerFilter.gifts:
-        return 'Gifts';
+        return 'Cadeaux';
       case TickerFilter.alerts:
-        return 'Alerts';
+        return 'Annonces';
     }
   }
 }

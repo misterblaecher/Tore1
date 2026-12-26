@@ -74,3 +74,35 @@ def test_buy_insufficient_funds_and_resolved_block(monkeypatch):
         headers={'Authorization': f'Bearer {token}', 'Idempotency-Key': 'global-buy-resolved'},
     )
     assert blocked.status_code == 409
+
+
+def test_market_detail_exposes_chart_stats_without_revealing_players(monkeypatch):
+    Base.metadata.create_all(engine)
+    client = TestClient(app)
+    manager_token = _seed_wallet_manager()
+    token, user_id = _create_guest(client)
+    other_token, other_id = _create_guest(client)
+    bet_id = _create_global_bet(client, token, user_id, monkeypatch)
+    _topup_wallet(client, manager_token, user_id, 100)
+    _topup_wallet(client, manager_token, other_id, 100)
+
+    def buy(tok, side, amount, key):
+        response = client.post(
+            f'/polymarket/markets/{bet_id}/buy',
+            json={'side': side, 'amountTickets': amount},
+            headers={'Authorization': f'Bearer {tok}', 'Idempotency-Key': key},
+        )
+        assert response.status_code == 200
+
+    buy(token, 'YES', 30, 'chart-1')
+    buy(token, 'YES', 30, 'chart-2')
+    buy(other_token, 'NO', 20, 'chart-3')
+
+    market = client.get(f'/polymarket/markets/{bet_id}', headers={'Authorization': f'Bearer {token}'}).json()['market']
+    assert market['participants'] == 2
+    assert (market['poolYes'], market['poolNo']) == (60, 20)
+    # 60 crédits sur OUI, seuls gagnants possibles : tout le pot leur revient.
+    assert market['position']['payoutYes'] == 80
+    assert [round(point['yesPct'], 2) for point in market['history']] == [0.5, 1.0, 1.0, 0.75]
+    assert all(set(point) == {'at', 'yesPct'} for point in market['history'])
+    assert market['participationEnabled'] is True

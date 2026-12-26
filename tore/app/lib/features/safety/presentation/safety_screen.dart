@@ -18,6 +18,8 @@ import '../../../ui/components/tore_divider.dart';
 import '../../../ui/components/tore_list_row.dart';
 import '../../events/presentation/active_event_context_provider.dart';
 import '../safety_models.dart';
+import '../emergency_contacts.dart';
+import 'location_share_card.dart';
 import 'safety_providers.dart';
 
 class SafetyScreen extends ConsumerStatefulWidget {
@@ -62,7 +64,7 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
     final buddyUserId = _buddyController.text.trim();
     if (buddyUserId.isEmpty) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Entre un ID buddy.')));
+          .showSnackBar(const SnackBar(content: Text('Colle d’abord le code de ton binôme.')));
       return;
     }
 
@@ -79,7 +81,7 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
       setState(() => _optimisticBuddyId = buddyUserId);
       ref.invalidate(safetyStateProvider(widget.eventId));
       ref.invalidate(safetyHistoryProvider(widget.eventId));
-      messenger.showSnackBar(const SnackBar(content: Text('Buddy défini ✅')));
+      messenger.showSnackBar(const SnackBar(content: Text('Binôme choisi ✅')));
     } on DioException catch (e) {
       if (!messenger.mounted) return;
       HapticFeedback.heavyImpact();
@@ -123,8 +125,8 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
       ref.invalidate(safetyHistoryProvider(widget.eventId));
       messenger.showSnackBar(SnackBar(
           content: Text(type == 'OK'
-              ? 'Check-in OK envoyé ✅'
-              : 'Alerte PANIC envoyée 🚨')));
+              ? 'Ton binôme sait que tu vas bien ✅'
+              : 'L’organisateur est prévenu 🚨')));
     } on DioException catch (e) {
       if (!messenger.mounted) return;
       HapticFeedback.heavyImpact();
@@ -146,7 +148,7 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
       context: context,
       builder: (_) => AlertDialog(
         title: const Text('JE VEUX PARTIR'),
-        content: const Text('Tu veux prévenir l’orga ?'),
+        content: const Text('L’organisateur reçoit une alerte tout de suite. En danger immédiat, appelle le 112.'),
         actions: [
           TextButton(
               onPressed: () => Navigator.of(context).pop(false),
@@ -181,8 +183,16 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
     return 'il y a ${d.inDays} j';
   }
 
+  String _typeLabel(String type) => switch (type) {
+        'OK' => 'Tout va bien',
+        'PANIC' => 'Veut partir',
+        'TEAM_CHECKIN' => 'Pointage équipe',
+        _ => type,
+      };
+
   @override
   Widget build(BuildContext context) {
+    final myCode = ref.watch(userIdProvider);
     final stateAsync = ref.watch(safetyStateProvider(widget.eventId));
     final historyAsync = ref.watch(safetyHistoryProvider(widget.eventId));
     final eventCtx = ref.watch(activeEventContextProvider).valueOrNull;
@@ -207,8 +217,12 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
               padding: const EdgeInsets.only(bottom: 12),
               child: ServiceLimitedBanner(message: blockedReason),
             ),
+          const EmergencyContactsCard(),
+          const SizedBox(height: 12),
+          LocationShareCard(eventId: widget.eventId),
+          const SizedBox(height: 12),
           ToreCard(
-            header: const Text('Contacts ORGA',
+            header: const Text('Contacter l’organisateur',
                 style: TextStyle(fontWeight: FontWeight.w700)),
             child: stateAsync.when(
               data: (data) {
@@ -236,19 +250,19 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
                   padding: EdgeInsets.all(12),
                   child: CircularProgressIndicator()),
               error: (_, __) =>
-                  const Text('Impossible de charger les contacts ORGA.'),
+                  const Text('Contact indisponible.'),
             ),
           ),
           const SizedBox(height: 12),
           ToreCard(
-            header: const Text('Buddy',
+            header: const Text('Mon binôme',
                 style: TextStyle(fontWeight: FontWeight.w700)),
             child: stateAsync.when(
               data: (stateData) {
                 final buddy = _optimisticBuddyId ?? stateData.data.myBuddy?.id;
                 final buddyLabel = stateData.data.myBuddy?.displayNameMasked ??
                     buddy ??
-                    'Aucun buddy';
+                    'Personne';
                 final buddyLast = stateData.data.buddyLastCheckin;
                 final myLast =
                     _optimisticMyLastCheckin ?? stateData.data.myLastCheckin;
@@ -264,25 +278,41 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
                                 ? ToreChipVariant.ok
                                 : ToreChipVariant.warn),
                         const SizedBox(width: 8),
-                        Expanded(child: Text('Mon buddy: $buddyLabel')),
+                        Expanded(child: Text('Mon binôme : $buddyLabel')),
                       ],
                     ),
                     const SizedBox(height: 8),
                     Text(
-                        'Mon dernier check-in: ${myLast == null ? '—' : '${myLast.type} · ${_relative(myLast.createdAt)}'}'),
+                        'Mes dernières nouvelles : ${myLast == null ? '—' : '${_typeLabel(myLast.type)} · ${_relative(myLast.createdAt)}'}'),
                     const SizedBox(height: 4),
                     Text(
-                        'Dernier check-in buddy: ${buddyLast == null ? '—' : '${buddyLast.type} · ${_relative(buddyLast.createdAt)}'}'),
+                        'Ses dernières nouvelles : ${buddyLast == null ? '—' : '${_typeLabel(buddyLast.type)} · ${_relative(buddyLast.createdAt)}'}'),
                     const SizedBox(height: 10),
+                    if (myCode != null)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Mon code binôme'),
+                        subtitle: Text(myCode,
+                            maxLines: 1, overflow: TextOverflow.ellipsis),
+                        trailing: const Icon(Icons.copy),
+                        onTap: () async {
+                          final messenger = ScaffoldMessenger.of(context);
+                          await Clipboard.setData(ClipboardData(text: myCode));
+                          if (!messenger.mounted) return;
+                          messenger.showSnackBar(const SnackBar(
+                              content: Text(
+                                  'Code copié : envoie-le à ton binôme.')));
+                        },
+                      ),
                     TextField(
                       controller: _buddyController,
-                      decoration:
-                          const InputDecoration(labelText: 'Entrer l’ID buddy'),
+                      decoration: const InputDecoration(
+                          labelText: 'Coller le code de mon binôme'),
                       textInputAction: TextInputAction.done,
                     ),
                     const SizedBox(height: 8),
                     ToreCTA(
-                        label: 'Définir buddy',
+                        label: 'Choisir ce binôme',
                         onPressed: _buddyBusy ? null : _setBuddy,
                         busy: _buddyBusy),
                   ],
@@ -292,7 +322,7 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
                   padding: EdgeInsets.all(12),
                   child: CircularProgressIndicator()),
               error: (_, __) =>
-                  const Text('Impossible de charger les infos buddy.'),
+                  const Text('Binôme indisponible.'),
             ),
           ),
           const SizedBox(height: 12),
@@ -334,7 +364,7 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
                     if (items.isEmpty)
                       const Padding(
                         padding: EdgeInsets.all(12),
-                        child: Text('Aucun check-in pour le moment.'),
+                        child: Text('Rien pour le moment.'),
                       )
                     else
                       ...List.generate(items.length, (index) {
@@ -342,10 +372,10 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
                         return Column(
                           children: [
                             ToreListRow(
-                              title: item.type,
+                              title: _typeLabel(item.type),
                               subtitle: _relative(item.createdAt),
                               trailing: ToreChip(
-                                label: item.type,
+                                label: item.type == 'PANIC' ? 'Alerte' : 'OK',
                                 variant: item.type == 'PANIC'
                                     ? ToreChipVariant.bad
                                     : ToreChipVariant.ok,
@@ -360,8 +390,8 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
                       alignment: Alignment.centerLeft,
                       child: Text(
                         data.cacheStatus.isCached
-                            ? 'Cache (offline) · Dernière sync: ${_relative(data.cacheStatus.lastSyncAt)}'
-                            : 'Dernière sync: ${_relative(data.cacheStatus.lastSyncAt)}',
+                            ? 'Hors ligne · à jour ${_relative(data.cacheStatus.lastSyncAt)}'
+                            : 'À jour ${_relative(data.cacheStatus.lastSyncAt)}',
                       ),
                     ),
                   ],

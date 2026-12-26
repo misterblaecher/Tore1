@@ -5,12 +5,34 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/network/error_mapper.dart';
 import '../../../shared/models/event_summary.dart';
 import '../../../shared/models/bar.dart';
+import '../../../shared/utils/date_labels.dart';
 import '../../../shared/widgets/public_media.dart';
 import '../../../ui/app_design_system.dart';
+import '../../../ui/da/da_widgets.dart';
 import '../../events/presentation/event_detail_screen.dart';
+import 'bar_labels.dart';
 import 'bars_providers.dart';
 
-class BarDetailScreen extends ConsumerWidget {
+/// Filtres des soirées d'un bar (roadmap UI USER, § 5).
+enum BarEventFilter {
+  all('Tout'),
+  live('En cours'),
+  today('Aujourd’hui'),
+  upcoming('À venir');
+
+  const BarEventFilter(this.label);
+
+  final String label;
+
+  bool matches(EventSummary event, {DateTime? now}) => switch (this) {
+        BarEventFilter.all => true,
+        BarEventFilter.live => event.isLive,
+        BarEventFilter.today => event.isToday(now: now),
+        BarEventFilter.upcoming => !event.isLive,
+      };
+}
+
+class BarDetailScreen extends ConsumerStatefulWidget {
   const BarDetailScreen({
     super.key,
     required this.barId,
@@ -19,7 +41,15 @@ class BarDetailScreen extends ConsumerWidget {
   final int barId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<BarDetailScreen> createState() => _BarDetailScreenState();
+}
+
+class _BarDetailScreenState extends ConsumerState<BarDetailScreen> {
+  BarEventFilter _filter = BarEventFilter.all;
+
+  @override
+  Widget build(BuildContext context) {
+    final barId = widget.barId;
     final events = ref.watch(barEventsProvider(barId));
     final bar = ref.watch(barDetailProvider(barId));
     return Scaffold(
@@ -52,7 +82,24 @@ class BarDetailScreen extends ConsumerWidget {
               data: (item) => _BarIdentity(bar: item),
             ),
             const SizedBox(height: AppSpacing.md),
-            const ToreSectionHeader('Live et à venir'),
+            const ToreSectionHeader('Soirées de ce bar'),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final filter in BarEventFilter.values)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: DaFilterPill(
+                        label: filter.label,
+                        selected: filter == _filter,
+                        onTap: () => setState(() => _filter = filter),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
             events.when(
               loading: () => const ToreCard(child: SizedBox(height: 100)),
               error: (error, _) => ToreCard(
@@ -70,11 +117,15 @@ class BarDetailScreen extends ConsumerWidget {
               ),
               data: (result) {
                 final visible = result.items
-                    .where((event) => event.status != BarEventStatus.ended)
+                    .where((event) =>
+                        event.status != BarEventStatus.ended &&
+                        _filter.matches(event))
                     .toList(growable: false);
                 if (visible.isEmpty) {
-                  return const ToreCard(
-                    child: Text('Aucune soirée annoncée dans ce bar.'),
+                  return ToreCard(
+                    child: Text(_filter == BarEventFilter.all
+                        ? 'Aucune soirée annoncée dans ce bar.'
+                        : 'Aucune soirée dans cette catégorie.'),
                   );
                 }
                 return Column(
@@ -89,7 +140,7 @@ class BarDetailScreen extends ConsumerWidget {
                               SizedBox(width: 8),
                               Expanded(
                                 child:
-                                    Text('Événements affichés depuis le cache'),
+                                    Text('Soirées enregistrées : tu es hors ligne.'),
                               ),
                             ],
                           ),
@@ -187,7 +238,7 @@ class _BarIdentity extends StatelessWidget {
             children: [
               for (final module in bar.modules)
                 Chip(
-                  label: Text(module),
+                  label: Text(barModuleLabel(module)),
                   side: BorderSide(color: secondary.withValues(alpha: .65)),
                 )
             ],
@@ -255,18 +306,15 @@ class _BarEventRow extends StatelessWidget {
                     Text(event.name,
                         style: Theme.of(context).textTheme.titleMedium),
                     const SizedBox(height: 4),
-                    Text(_dateLabel(event.startAt), style: AppTextStyles.muted),
+                    Text(dayTimeLabel(event.startAt),
+                        style: AppTextStyles.muted),
                   ],
                 ),
               ),
+              DaTag(label: event.isLive ? 'En cours' : 'À venir'),
               const Icon(Icons.chevron_right),
             ],
           ),
         ),
       );
-
-  String _dateLabel(DateTime value) {
-    String two(int item) => item.toString().padLeft(2, '0');
-    return '${two(value.day)}/${two(value.month)} · ${two(value.hour)}:${two(value.minute)}';
-  }
 }

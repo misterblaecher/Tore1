@@ -4,11 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/network_state_provider.dart';
 import '../../broadcast/broadcast_screen.dart';
+import '../../community/community_models.dart' show orgaRoleLabel;
 import '../../entry/presentation/entry_mode_screen.dart';
 import '../../reports/presentation/report_providers.dart';
 import '../../reports/presentation/report_screen.dart';
 import '../domain/operational_models.dart';
 import 'operational_providers.dart';
+import '../../../shared/utils/credits_label.dart';
+import '../../../shared/utils/date_labels.dart';
 
 class EventOperationalHubScreen extends ConsumerWidget {
   const EventOperationalHubScreen({super.key, required this.capability});
@@ -38,18 +41,12 @@ class EventOperationalHubScreen extends ConsumerWidget {
           Text(capability.displayName,
               style: Theme.of(context).textTheme.headlineSmall),
           const SizedBox(height: 4),
-          Text('${capability.role} · ${capability.source}'),
+          Text(orgaRoleLabel(capability.role)),
           const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              Chip(label: Text('Réseau : ${network.name}')),
-              for (final action in capability.actions)
-                Chip(label: Text(action.split('.').last)),
-            ],
-          ),
-          const SizedBox(height: 12),
+          if (network != NetworkState.online) ...[
+            const Chip(label: Text('Connexion instable')),
+            const SizedBox(height: 12),
+          ],
           hub.when(
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (_, __) => _ErrorCard(onRetry: () {
@@ -71,11 +68,11 @@ class EventOperationalHubScreen extends ConsumerWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('État : ${event['state'] ?? '—'}'),
+                          Text('État : ${_eventRuntimeStateLabel(currentState)}'),
                           Text('Entrées : ${result.data['entry_count'] ?? '—'}'),
                           Text(result.isFromCache
-                              ? 'Dernière donnée locale : ${result.cachedAt ?? '—'}'
-                              : 'Synchronisé : ${result.cachedAt ?? 'maintenant'}'),
+                              ? 'Dernières données : ${result.cachedAt == null ? '—' : dayTimeLabel(result.cachedAt!.toLocal())}'
+                              : 'À jour à ${timeLabel((result.cachedAt ?? DateTime.now()).toLocal())}'),
                         ],
                       ),
                     ),
@@ -152,6 +149,16 @@ const _eventRuntimeStateLabels = <String, String>{
   'CLOSED': 'Terminé',
 };
 
+String _staffStatusLabel(Object? raw) => switch ('$raw') {
+      'ACTIVE' => 'Actif',
+      'PENDING' => 'En attente',
+      'ACCEPTED' => 'Acceptée',
+      'DECLINED' => 'Refusée',
+      'REVOKED' => 'Retiré',
+      'EXPIRED' => 'Expiré',
+      final other => other,
+    };
+
 String _eventRuntimeStateLabel(String state) =>
     _eventRuntimeStateLabels[state.toUpperCase()] ?? state;
 
@@ -208,7 +215,7 @@ class _EventRuntimeStateControlState
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) => AlertDialog(
-          title: const Text("Changer l'état de l'event"),
+          title: const Text("Changer l'état de la soirée"),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -267,7 +274,7 @@ class _EventRuntimeStateControlState
             builder: (dialogContext) => AlertDialog(
               title: const Text("Confirmer le changement d'état"),
               content: Text(
-                'Passer l’event à « ${_eventRuntimeStateLabel(request.state)} » ?',
+                'Passer la soirée à « ${_eventRuntimeStateLabel(request.state)} » ?',
               ),
               actions: [
                 TextButton(
@@ -369,7 +376,6 @@ class _ReportSection extends ConsumerWidget {
           ),
           data: (result) {
             final report = result.report;
-            String euros(int cents) => '${(cents / 100).toStringAsFixed(2)} €';
             return Card(
               child: Column(
                 children: [
@@ -380,15 +386,15 @@ class _ReportSection extends ConsumerWidget {
                     ),
                   ListTile(
                     title: const Text('Recettes estimées'),
-                    trailing: Text(euros(report.sales.grossRevenueCents)),
+                    trailing: Text(euroLabel(report.sales.grossRevenueCents)),
                   ),
                   ListTile(
                     title: const Text('Coûts'),
-                    trailing: Text(euros(report.costs.totalCostCents)),
+                    trailing: Text(euroLabel(report.costs.totalCostCents)),
                   ),
                   ListTile(
                     title: const Text('Résultat estimé'),
-                    trailing: Text(euros(report.profit.grossProfitCents)),
+                    trailing: Text(euroLabel(report.profit.grossProfitCents)),
                   ),
                   ListTile(
                     title: const Text('Ouvrir le bilan soirée'),
@@ -456,7 +462,8 @@ class _StaffSection extends ConsumerWidget {
                     leading: const Icon(Icons.badge_outlined),
                     title: Text(
                         (item['display_name'] ?? item['user_id']).toString()),
-                    subtitle: Text('${item['role']} · ${item['status']}'),
+                    subtitle: Text(
+                        '${orgaRoleLabel(item['role'])} · ${_staffStatusLabel(item['status'])}'),
                     trailing: item['status'] == 'ACTIVE'
                         ? IconButton(
                             tooltip: 'Révoquer',
@@ -476,7 +483,8 @@ class _StaffSection extends ConsumerWidget {
                     title: Text((invitation['target_user_id'] ?? 'Compte cible')
                         .toString()),
                     subtitle:
-                        Text('${invitation['role']} · ${invitation['status']}'),
+                        Text(
+                            '${orgaRoleLabel(invitation['role'])} · ${_staffStatusLabel(invitation['status'])}'),
                     trailing: invitation['status'] == 'PENDING'
                         ? IconButton(
                             tooltip: 'Révoquer l’invitation',
@@ -515,7 +523,9 @@ class _StaffSection extends ConsumerWidget {
                     initialValue: role,
                     items: const ['ENTRY', 'HELPER', 'MANAGER', 'BAR']
                         .map((value) =>
-                            DropdownMenuItem(value: value, child: Text(value)))
+                            DropdownMenuItem(
+                                value: value,
+                                child: Text(orgaRoleLabel(value))))
                         .toList(),
                     onChanged: (value) => setState(() => role = value ?? role),
                     decoration: const InputDecoration(labelText: 'Rôle'),

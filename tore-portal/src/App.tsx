@@ -46,6 +46,8 @@ import OrgaEventMap from './pages/OrgaEventMap'
 import AdminAuditGlobal from './pages/AdminAuditGlobal'
 import AdminUsersGlobal from './pages/AdminUsersGlobal'
 import AdminFlagsGlobal from './pages/AdminFlagsGlobal'
+import AdminModeration from './pages/AdminModeration'
+import PerksAdmin from './pages/PerksAdmin'
 import CreateOrga from './pages/CreateOrga'
 import OpenInApp from './pages/OpenInApp'
 import PrintSharePack from './pages/PrintSharePack'
@@ -490,6 +492,24 @@ export default function App() {
         element={
           <RequireAuth>
             <ZonesAdmin />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/perks-admin"
+        element={
+          <RequireAuth>
+            <PerksAdmin />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/admin/moderation"
+        element={
+          <RequireAuth>
+            <RequireGlobalAdmin>
+              <AdminModeration />
+            </RequireGlobalAdmin>
           </RequireAuth>
         }
       />

@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/network/error_mapper.dart';
 import '../../core/auth/auth_session_provider.dart';
 import '../../state.dart';
+import '../../theme/da.dart';
+import '../../ui/da/da_widgets.dart';
 import '../auth/presentation/email_auth_screen.dart';
 import 'market_detail_screen.dart';
 import 'polymarket_models.dart';
@@ -27,6 +29,7 @@ class _MyPositionsScreenState extends ConsumerState<MyPositionsScreen> {
   bool _loading = true;
   bool _paging = false;
   String? _error;
+  bool _finished = false;
   final Set<int> _seenMarketIds = <int>{};
   final Set<String> _seenCursors = <String>{};
 
@@ -68,7 +71,7 @@ class _MyPositionsScreenState extends ConsumerState<MyPositionsScreen> {
       final page = await ref.read(apiProvider).fetchMyPositions(
             scope: widget.scope,
             eventId: widget.eventId,
-            status: 'open',
+            status: _finished ? 'resolved' : 'open',
             cursor: _nextCursor,
           );
       if (!mounted) return;
@@ -121,7 +124,33 @@ class _MyPositionsScreenState extends ConsumerState<MyPositionsScreen> {
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Mes Picks')),
+      appBar: AppBar(
+        title: const Text('Mes Picks'),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(54),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+            child: Row(
+              children: [
+                for (final finished in const [false, true])
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: DaFilterPill(
+                      label: finished ? 'Terminés' : 'En cours',
+                      selected: _finished == finished,
+                      onTap: _loading || _finished == finished
+                          ? null
+                          : () {
+                              _finished = finished;
+                              _refresh();
+                            },
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
       body: RefreshIndicator(
         onRefresh: _refresh,
         child: _loading
@@ -165,15 +194,39 @@ class _MyPositionsScreenState extends ConsumerState<MyPositionsScreen> {
                             );
                           }
                           final p = _items[i];
-                          return ListTile(
-                            title: Text(p.question,
-                                maxLines: 2, overflow: TextOverflow.ellipsis),
-                            subtitle: Text(
-                                'Total ${p.total} | ${p.status}${p.outcome != null ? ' | outcome ${p.outcome}' : ''}'),
-                            onTap: () => Navigator.of(context).push(
-                                MaterialPageRoute(
-                                    builder: (_) => MarketDetailScreen(
-                                        marketId: p.marketId))),
+                          return Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                            child: DaCard(
+                              onTap: () => Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                      builder: (_) => MarketDetailScreen(
+                                          marketId: p.marketId))),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(p.question,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: DaText.body.copyWith(
+                                          fontWeight: FontWeight.w700)),
+                                  const SizedBox(height: 10),
+                                  Wrap(spacing: 8, runSpacing: 8, children: [
+                                    if (p.yesTotal > 0)
+                                      DaTag(
+                                          label: 'OUI · ${p.yesTotal} crédits',
+                                          color: DaColors.goldBright),
+                                    if (p.noTotal > 0)
+                                      DaTag(
+                                          label: 'NON · ${p.noTotal} crédits',
+                                          color: DaColors.redBright),
+                                    if (p.outcome != null)
+                                      DaTag(
+                                          label:
+                                              'Résultat : ${sideLabel(p.outcome!)}'),
+                                  ]),
+                                ],
+                              ),
+                            ),
                           );
                         },
                       ),

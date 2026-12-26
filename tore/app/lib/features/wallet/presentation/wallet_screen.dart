@@ -7,11 +7,12 @@ import 'package:tore/shared/utils/write_gate.dart';
 import 'package:tore/shared/utils/user_display.dart';
 import 'package:tore/shared/widgets/service_limited_banner.dart';
 import 'package:tore/state.dart';
-import 'package:flutter/foundation.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:tore/features/events/presentation/event_config_providers.dart';
 import 'package:tore/features/qr/presentation/module_unavailable_screen.dart';
 import 'package:tore/features/wallet/wallet_models.dart';
+import 'package:tore/features/wallet/presentation/credit_screen.dart'
+    show creditMovementLabel;
 import 'package:tore/features/wallet/wallet_providers.dart';
 import 'package:tore/ui/components/components.dart';
 
@@ -83,8 +84,8 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
 
     if (config != null && !config.walletEnabled) {
       return const ModuleUnavailableScreen(
-        title: 'Wallet indisponible',
-        message: 'Ce module est désactivé pour cet event.',
+        title: 'Crédits indisponibles',
+        message: 'Les crédits ne sont pas activés pour cette soirée.',
         reasonCode: 'module_off',
       );
     }
@@ -141,7 +142,8 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
             }
 
             final data = snap.data ?? const {};
-            final balanceValue = data['balance'] ??
+            final balanceValue = data['balance_tickets'] ??
+                data['balance'] ??
                 data['tickets'] ??
                 data['amount'] ??
                 data['value'] ??
@@ -166,12 +168,12 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                             runtimeState: eventState)),
                   ),
                 Text(
-                  'Credits: $balance',
+                  'Solde : $balance crédits',
                   style: Theme.of(context).textTheme.headlineSmall,
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'Event: #${widget.eventId}\nUtilisateur: $userLabel',
+                  userLabel,
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
                 const SizedBox(height: 16),
@@ -179,69 +181,39 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('My Wallet QR',
+                      Text('Mon QR',
                           style: Theme.of(context).textTheme.titleMedium),
                       const SizedBox(height: 8),
                       Center(
                         child: QrImageView(
                           data: walletQrDeepLink,
                           size: 170,
+                          backgroundColor: Colors.white,
                         ),
                       ),
                       const SizedBox(height: 8),
-                      SelectableText(walletQrDeepLink,
+                      Text('Montre-le au bar pour recharger tes crédits.',
                           style: Theme.of(context).textTheme.bodySmall),
                       const SizedBox(height: 8),
                       ToreCTA(
-                        label: 'Copy',
+                        label: 'Copier mon code',
                         style: ToreCTAStyle.secondary,
                         onPressed: () async {
                           await Clipboard.setData(
                               ClipboardData(text: walletQrDeepLink));
                           if (!context.mounted) return;
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('QR link copié')),
+                            const SnackBar(content: Text('Code copié')),
                           );
                         },
                       ),
                     ],
                   ),
                 ),
-                if (kDebugMode)
-                  ToreCTA(
-                    onPressed: writeBlocked
-                        ? null
-                        : () async {
-                            try {
-                              await api.creditTickets(
-                                eventId: widget.eventId,
-                                userId: userId,
-                                delta: 10,
-                              );
-
-                              if (!context.mounted) return;
-
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                    content: Text('✅ +10 Credits crédités')),
-                              );
-
-                              _refresh();
-                            } catch (e) {
-                              if (!context.mounted) return;
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                    content: Text(
-                                        'Erreur crédit: ${ErrorMapper.message(e)}')),
-                              );
-                            }
-                          },
-                    label: 'Ajouter 10 Credits',
-                  ),
                 const SizedBox(height: 8),
                 if (giftsEnabled)
                   ToreCTA(
-                    label: 'Send Gift',
+                    label: 'Offrir des crédits',
                     onPressed: writeBlocked
                         ? null
                         : () async {
@@ -250,28 +222,28 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                             final result = await showDialog<bool>(
                               context: context,
                               builder: (ctx) => AlertDialog(
-                                title: const Text('Send Gift'),
+                                title: const Text('Offrir des crédits'),
                                 content: Column(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     TextField(
                                         controller: toCtrl,
                                         decoration: const InputDecoration(
-                                            labelText: 'User ID / code')),
+                                            labelText: 'Code du destinataire')),
                                     TextField(
                                         controller: amountCtrl,
                                         decoration: const InputDecoration(
-                                            labelText: 'Amount')),
+                                            labelText: 'Montant en crédits')),
                                   ],
                                 ),
                                 actions: [
                                   TextButton(
                                       onPressed: () =>
                                           Navigator.pop(ctx, false),
-                                      child: const Text('Cancel')),
+                                      child: const Text('Annuler')),
                                   ElevatedButton(
                                       onPressed: () => Navigator.pop(ctx, true),
-                                      child: const Text('Send')),
+                                      child: const Text('Envoyer')),
                                 ],
                               ),
                             );
@@ -296,7 +268,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                               );
                               if (!context.mounted) return;
                               ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('Gift envoyé')),
+                                const SnackBar(content: Text('Cadeau envoyé')),
                               );
                             } catch (e) {
                               if (!context.mounted) return;
@@ -313,7 +285,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                   ),
                 if (giftsEnabled)
                   ToreCTA(
-                    label: 'My gift QR',
+                    label: 'Recevoir un cadeau',
                     style: ToreCTAStyle.secondary,
                     onPressed: () async {
                       final qr = await api.walletGiftReceiveQr(
@@ -322,13 +294,14 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                       await showDialog<void>(
                         context: context,
                         builder: (ctx) => AlertDialog(
-                          title: const Text('My gift QR'),
+                          title: const Text('Mon QR cadeau'),
                           content: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               QrImageView(
                                   data: (qr['deeplink'] ?? '').toString(),
-                                  size: 170),
+                                  size: 170,
+                                  backgroundColor: Colors.white),
                               const SizedBox(height: 8),
                               SelectableText((qr['deeplink'] ?? '').toString()),
                             ],
@@ -336,7 +309,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                           actions: [
                             TextButton(
                                 onPressed: () => Navigator.pop(ctx),
-                                child: const Text('Close'))
+                                child: const Text('Fermer'))
                           ],
                         ),
                       );
@@ -347,7 +320,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Privacy',
+                        Text('Confidentialité',
                             style: Theme.of(context).textTheme.titleMedium),
                         const SizedBox(height: 8),
                         SwitchListTile(
@@ -369,7 +342,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                         SwitchListTile(
                           contentPadding: EdgeInsets.zero,
                           title: const Text(
-                              'Mon identité est visible dans ce bar/event'),
+                              'Mon identité est visible dans ce bar'),
                           value:
                               (meAsync.valueOrNull?.showIdentityInBar ?? false),
                           onChanged: (v) async {
@@ -466,7 +439,7 @@ class _HistoryTile extends StatelessWidget {
     final delta = entry.delta;
     final sign = delta >= 0 ? '+' : '';
     final time = _fmtTs(context, entry.ts);
-    final subtitle = entry.note ?? entry.type;
+    final subtitle = entry.note ?? creditMovementLabel(entry.type);
     final trailing = entry.balanceAfter == null
         ? '$sign$delta'
         : '$sign$delta  →  ${entry.balanceAfter}';

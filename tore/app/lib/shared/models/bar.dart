@@ -20,6 +20,9 @@ class Bar {
   final double? lng;
   final List<String> modules;
 
+  bool get isClosed => status?.toUpperCase() == 'CLOSED';
+  bool get isLive => status?.toUpperCase() == 'LIVE';
+
   const Bar({
     required this.id,
     required this.name,

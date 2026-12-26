@@ -1,3 +1,5 @@
+import '../../shared/utils/api_date.dart';
+
 class WalletHistoryEntry {
   final String id;
   final DateTime ts;
@@ -21,7 +23,7 @@ class WalletHistoryEntry {
     final id = (m['id'] ?? m['uuid'] ?? m['tx_id'] ?? '').toString();
     final tRaw = m['ts'] ?? m['timestamp'] ?? m['time'];
     DateTime ts = DateTime.now();
-    if (tRaw is String) ts = DateTime.tryParse(tRaw) ?? DateTime.now();
+    if (tRaw is String) ts = parseApiDate(tRaw) ?? DateTime.now();
     if (tRaw is int) {
       ts = tRaw > 2000000000
           ? DateTime.fromMillisecondsSinceEpoch(tRaw)

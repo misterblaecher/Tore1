@@ -1,3 +1,5 @@
+import '../utils/api_date.dart';
+
 enum BarEventStatus { live, today, upcoming, ended }
 
 class EventSummary {
@@ -97,8 +99,7 @@ class EventSummary {
   }
 
   static DateTime? _parseDateTime(dynamic raw) {
-    if (raw == null) return null;
-    return DateTime.tryParse(raw.toString())?.toLocal();
+    return parseApiDate(raw);
   }
 
   static String? _optionalText(dynamic value) {

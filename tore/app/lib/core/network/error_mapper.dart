@@ -135,7 +135,7 @@ class ErrorMapper {
     // exposed separately through normalizeToreErrorCode/resolveToreUiError.
     switch (reason) {
       case 'event_paused':
-        return 'Event en pause. Réessaie dans un instant.';
+        return 'Soirée en pause. Réessaie dans un instant.';
       case 'module_off':
         return 'Fonction désactivée pour cet event.';
       case 'revoked':
@@ -150,7 +150,7 @@ class ErrorMapper {
         return 'Les participations sont temporairement suspendues.';
       case 'insufficient_balance':
       case 'insuff_toggle':
-        return 'Solde de Credits insuffisant.';
+        return 'Solde de crédits insuffisant.';
       case 'already_resolved':
         return 'Room déjà clôturée.';
       case 'expired':

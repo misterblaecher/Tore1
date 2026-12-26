@@ -64,18 +64,18 @@ class _MenuItemDetailSheetState extends State<MenuItemDetailSheet> {
                       child: Text(desc),
                     ),
                   const SizedBox(height: 6),
-                  Text('Prix: 🎟️ $tickets Credits'),
+                  Text('Prix : $tickets crédits'),
                   if (lastPriceChange != null)
-                    Text('Dernière variation: $lastPriceChange'),
+                    Text('Dernière variation : $lastPriceChange'),
                   if (stockState == MenuItemStockState.out)
                     const Padding(
                       padding: EdgeInsets.only(top: 6),
-                      child: Chip(label: Text('RUPTURE')),
+                      child: Chip(label: Text('Rupture')),
                     )
                   else if (stockState == MenuItemStockState.low)
                     const Padding(
                       padding: EdgeInsets.only(top: 6),
-                      child: Chip(label: Text('LOW')),
+                      child: Chip(label: Text('Bientôt fini')),
                     ),
                 ],
               ),
@@ -97,7 +97,7 @@ class _MenuItemDetailSheetState extends State<MenuItemDetailSheet> {
             ),
             const SizedBox(height: 8),
             ToreCTA(
-              label: 'Add to cart',
+              label: 'Ajouter au panier',
               onPressed: (widget.enabled && !isOut)
                   ? () {
                       widget.onAdd(qty);

@@ -27,7 +27,7 @@ class EventMapScreen extends ConsumerWidget {
           final lat = (payload['lat'] as num?)?.toDouble();
           final lng = (payload['lng'] as num?)?.toDouble();
           final address = (payload['address'] ?? '').toString();
-          final venue = (payload['venueName'] ?? 'Lieu event').toString();
+          final venue = (payload['venueName'] ?? 'Lieu de la soirée').toString();
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
@@ -41,17 +41,6 @@ class EventMapScreen extends ConsumerWidget {
                     Text(venue, style: Theme.of(context).textTheme.titleMedium),
                     const SizedBox(height: 6),
                     Text(address.isEmpty ? 'Adresse non renseignée' : address),
-                    const SizedBox(height: 8),
-                    Wrap(spacing: 8, runSpacing: 8, children: [
-                      ToreChip(
-                          label: payload['enabled'] == true ? 'ON' : 'OFF',
-                          variant: payload['enabled'] == true
-                              ? ToreChipVariant.live
-                              : ToreChipVariant.closed),
-                      if (lat != null && lng != null)
-                        ToreChip(
-                            label: 'GPS OK', variant: ToreChipVariant.live),
-                    ]),
                   ],
                 ),
               ),

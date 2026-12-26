@@ -7,6 +7,7 @@ import '../../../shared/utils/write_gate.dart';
 import '../../../state.dart';
 import '../../entry/presentation/entry_staff_screen.dart';
 import '../../staff/presentation/staff_providers.dart';
+import '../../../shared/utils/api_date.dart';
 
 class StaffBackupJoinScreen extends ConsumerStatefulWidget {
   const StaffBackupJoinScreen(
@@ -55,7 +56,7 @@ class _StaffBackupJoinScreenState extends ConsumerState<StaffBackupJoinScreen> {
                     ? StaffSessionRole.manager
                     : StaffSessionRole.entry,
             tokenId: (res['tokenId'] ?? '').toString(),
-            expiresAt: DateTime.tryParse((res['expiresAt'] ?? '').toString()),
+            expiresAt: parseApiDate(res['expiresAt']),
           );
       if (!mounted) return;
       if (role == 'ENTRY') {

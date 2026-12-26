@@ -1,3 +1,5 @@
+import '../../shared/utils/api_date.dart';
+
 class MenuDrinkMeta {
   final int drinkId;
   final String name;
@@ -57,7 +59,7 @@ class PricePoint {
       final tRaw = m['ts'] ?? m['t'] ?? m['timestamp'] ?? m['time'];
       DateTime ts = DateTime.now();
       if (tRaw is String) {
-        ts = DateTime.tryParse(tRaw) ?? DateTime.now();
+        ts = parseApiDate(tRaw) ?? DateTime.now();
       } else if (tRaw is int) {
         // assume unix seconds or ms
         ts = tRaw > 2000000000
@@ -115,7 +117,7 @@ class WalletHistoryEntry {
     final id = (m['id'] ?? m['uuid'] ?? m['tx_id'] ?? '').toString();
     final tRaw = m['ts'] ?? m['timestamp'] ?? m['time'];
     DateTime ts = DateTime.now();
-    if (tRaw is String) ts = DateTime.tryParse(tRaw) ?? DateTime.now();
+    if (tRaw is String) ts = parseApiDate(tRaw) ?? DateTime.now();
     if (tRaw is int) {
       ts = tRaw > 2000000000
           ? DateTime.fromMillisecondsSinceEpoch(tRaw)
@@ -163,7 +165,7 @@ class TickerItem {
     final type = (m['type'] ?? m['kind'] ?? 'event').toString();
     final tRaw = m['ts'] ?? m['timestamp'] ?? m['time'];
     DateTime ts = DateTime.now();
-    if (tRaw is String) ts = DateTime.tryParse(tRaw) ?? DateTime.now();
+    if (tRaw is String) ts = parseApiDate(tRaw) ?? DateTime.now();
     if (tRaw is int) {
       ts = tRaw > 2000000000
           ? DateTime.fromMillisecondsSinceEpoch(tRaw)

@@ -135,7 +135,14 @@ def _wallet_ledger_type(tx: WalletTx) -> str:
         "ADMIN_ADJUST": "admin_adjust",
         "TOPUP_QR": "topup",
     }
-    return mapping.get((tx.ref_type or "").upper(), "admin_adjust")
+    if (tx.kind or "").upper() == "REFUND":
+        return "refund"
+    ref_type = (tx.ref_type or "").upper()
+    if ref_type == "ORDER":
+        return "order_debit"
+    if ref_type.startswith("HUNT"):
+        return "hunt_reward"
+    return mapping.get(ref_type, "admin_adjust")
 
 
 from app.deps.db import get_db

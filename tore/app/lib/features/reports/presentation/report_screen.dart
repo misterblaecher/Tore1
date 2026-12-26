@@ -8,6 +8,8 @@ import '../../../shared/widgets/offline_fallback_screen.dart';
 import '../../operations/domain/operational_models.dart';
 import '../data/event_cost_service.dart';
 import 'report_providers.dart';
+import '../../../shared/utils/api_date.dart';
+import '../../../shared/utils/credits_label.dart';
 
 class ReportScreen extends ConsumerStatefulWidget {
   const ReportScreen({super.key, required this.capability});
@@ -23,7 +25,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
   bool _savingCost = false;
 
   String _formatCents(int cents) {
-    return '${(cents / 100).toStringAsFixed(2)} €';
+    return euroLabel(cents);
   }
 
   int? _eurosToCents(String s) {
@@ -242,7 +244,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
           final report = result.report;
           final isOffline = result.fromCache;
           final generatedAt = report.generatedAt != null
-              ? DateTime.tryParse(report.generatedAt!)
+              ? parseApiDate(report.generatedAt)
               : null;
           final formattedGeneratedAt = generatedAt != null
               ? '${generatedAt.day.toString().padLeft(2, '0')}/'
@@ -304,7 +306,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                _SectionTitle(title: 'Ventes par item (Top 10)'),
+                _SectionTitle(title: 'Produits les plus vendus'),
                 if (topItems.isEmpty) const Text('Aucune vente enregistrée.'),
                 if (topItems.isNotEmpty)
                   Card(
@@ -313,7 +315,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                           .map(
                             (item) => ListTile(
                               title: Text(item.name),
-                              subtitle: Text('Qté: ${item.qty}'),
+                              subtitle: Text('${item.qty} vendu${item.qty > 1 ? 's' : ''}'),
                               trailing: Text(_formatCents(item.revenueCents)),
                             ),
                           )
@@ -331,7 +333,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                           .map(
                             (category) => ListTile(
                               title: Text(category.category),
-                              subtitle: Text('Qté: ${category.qty}'),
+                              subtitle: Text('${category.qty} vendu${category.qty > 1 ? 's' : ''}'),
                               trailing:
                                   Text(_formatCents(category.revenueCents)),
                             ),
@@ -345,7 +347,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                   children: [
                     Expanded(
                       child: Text(
-                        'Total: ${_formatCents(report.costs.totalCostCents)}',
+                        'Total : ${_formatCents(report.costs.totalCostCents)}',
                         style: Theme.of(context).textTheme.bodyLarge,
                       ),
                     ),

@@ -141,6 +141,11 @@ from models import (
     GlobalFeatureFlag,
     AccountRequest,
     RoleUpgradeRequest,
+    DrinkCheckin,
+    EventInterest,
+    EventSafetyCheckin,
+    RewardClaim,
+    SafetyLocationShare,
 )
 
 
@@ -4299,6 +4304,9 @@ def auth_email_request_otp(payload: EmailOtpRequestIn, request: Request, db: Ses
     otp_row = AuthOtpCode(
         email=email,
         code_hash=_otp_hash_code(email, raw_code, now),
+        # Même instant que le hash : sinon un changement de seconde entre les
+        # deux rend le bon code invalide.
+        created_at=now,
         expires_at=now + timedelta(minutes=_otp_exp_minutes()),
         request_ip=actor_ip,
         request_id=request_id,
@@ -4785,7 +4793,6 @@ def _export_payload_for_user(db: Session, user: AppUser) -> dict[str, Any]:
             "id": row.id,
             "bet_id": row.bet_id,
             "side": row.side,
-            "shares": row.shares,
             "stake_tickets": row.stake_tickets,
             "created_at": _serialize_dt(row.created_at),
         }
@@ -4804,11 +4811,22 @@ def _export_payload_for_user(db: Session, user: AppUser) -> dict[str, Any]:
     safety_checkins = [
         {
             "event_id": row.event_id,
-            "zone": row.zone,
-            "state": row.state,
+            "type": row.type,
             "created_at": _serialize_dt(row.created_at),
         }
-        for row in db.query(Checkin).filter(Checkin.user_id == user.id).order_by(Checkin.id.desc()).limit(500).all()
+        for row in db.query(EventSafetyCheckin).filter(EventSafetyCheckin.user_id == user.id).order_by(EventSafetyCheckin.id.desc()).limit(500).all()
+    ]
+    saved_events = [
+        {"event_id": row.event_id, "created_at": _serialize_dt(row.created_at)}
+        for row in db.query(EventInterest).filter(EventInterest.user_id == user.id).order_by(EventInterest.id.desc()).all()
+    ]
+    drink_checkins = [
+        {"name": row.name_snapshot, "event_id": row.event_id, "created_at": _serialize_dt(row.ts)}
+        for row in db.query(DrinkCheckin).filter(DrinkCheckin.user_id == user.id).order_by(DrinkCheckin.id.desc()).limit(500).all()
+    ]
+    reward_claims = [
+        {"perk_id": row.perk_id, "created_at": _serialize_dt(row.created_at), "used_at": _serialize_dt(row.used_at)}
+        for row in db.query(RewardClaim).filter(RewardClaim.user_id == user.id).order_by(RewardClaim.id.desc()).all()
     ]
     order_summaries = [
         {
@@ -4827,6 +4845,9 @@ def _export_payload_for_user(db: Session, user: AppUser) -> dict[str, Any]:
         "committeeMemberships": committee_memberships,
         "safetyCheckins": safety_checkins,
         "orderSummaries": order_summaries,
+        "savedEvents": saved_events,
+        "drinkCheckins": drink_checkins,
+        "rewardClaims": reward_claims,
     }
 
 
@@ -4843,7 +4864,7 @@ def me_export_csv(user: AppUser = Depends(get_current_user), db: Session = Depen
     writer.writerow(["section", "field", "value"])
     for key, value in payload["profile"].items():
         writer.writerow(["profile", key, value])
-    for section in ["walletTransfers", "polymarketPositions", "committeeMemberships", "safetyCheckins", "orderSummaries"]:
+    for section in ["walletTransfers", "polymarketPositions", "committeeMemberships", "safetyCheckins", "orderSummaries", "savedEvents", "drinkCheckins", "rewardClaims"]:
         for row in payload[section]:
             for key, value in row.items():
                 writer.writerow([section, key, value])
@@ -4868,6 +4889,8 @@ def me_delete(
     if target:
         _apply_user_anonymization(target)
         db.add(target)
+    for model in (EventInterest, SafetyLocationShare):
+        db.query(model).filter(model.user_id == user.id).delete(synchronize_session=False)
     db.query(AppToken).filter(AppToken.user_id == user.id, AppToken.revoked_at.is_(None)).update({"revoked_at": now}, synchronize_session=False)
     write_audit_log(
         db,
@@ -4948,10 +4971,12 @@ def list_bars(limit: int = Query(100, ge=1, le=300), db: Session = Depends(get_d
         status = _bar_status_from_events(now, events)
         ticker_line = None
         if last_event is not None:
-            ticker_line = f"Last event: {last_event.name}"
+            # Triées de la plus lointaine à la plus proche : la dernière est la
+            # prochaine soirée du bar.
+            ticker_line = f"Prochaine soirée : {events[-1].name}"
             for event in events:
                 if event.starts_at <= now <= event.ends_at:
-                    ticker_line = f"Live now: {event.name}"
+                    ticker_line = f"En ce moment : {event.name}"
                     break
 
         output.append(
@@ -5069,7 +5094,7 @@ def _event_modules_on(db: Session, event_id: int) -> dict[str, bool]:
         return {
             "menu": True,
             "wallet": True,
-            "ticker": True,
+            "ticker": False,
             "entry": False,
             "checkin": False,
             "battles": False,
@@ -5080,6 +5105,7 @@ def _event_modules_on(db: Session, event_id: int) -> dict[str, bool]:
             "classement": True,
             "music_vote": False,
             "broadcast": False,
+            "safety": False,
             "map": bool(event_modules.get("map", False)),
         }
     polymarket_enabled = bool(getattr(cfg, "allow_user_bets", getattr(cfg, "polymarket_enabled", False)))
@@ -5088,7 +5114,8 @@ def _event_modules_on(db: Session, event_id: int) -> dict[str, bool]:
     return {
         "menu": menu_enabled,
         "wallet": wallet_enabled,
-        "ticker": menu_enabled or wallet_enabled or polymarket_enabled,
+        # Même règle que /events/{id}/config, sinon la carte ouvre un écran « désactivé ».
+        "ticker": bool(cfg.market_enabled),
         "entry": bool(cfg.entry_enabled),
         "checkin": bool(getattr(cfg, "checkin_enabled", cfg.checkins_enabled)),
         "battles": bool(cfg.battles_enabled),
@@ -5099,6 +5126,7 @@ def _event_modules_on(db: Session, event_id: int) -> dict[str, bool]:
         "classement": bool(getattr(cfg, "report_enabled", cfg.safety_enabled)),
         "music_vote": False,
         "broadcast": False,
+        "safety": bool(cfg.safety_enabled),
         "map": bool(event_modules.get("map", False)),
     }
 
@@ -5110,8 +5138,8 @@ def _event_state_last_updated(runtime: Optional[EventRuntimeState]) -> Optional[
 
 
 RANKING_RULES_TEXT = (
-    "Score v1 = tickets dépensés + (commandes × 10) + (gifts envoyés × 2) + volume bets. "
-    "Objectif: valoriser l'activité sans mécanique toxique."
+    "Score = crédits dépensés + 10 points par commande + 2 points par cadeau envoyé "
+    "+ crédits engagés dans les Picks."
 )
 
 
@@ -5733,6 +5761,9 @@ def _event_public_host_summary(db: Session, event: Event) -> dict[str, Any]:
             instagram = user.instagram_handle
     return {
         "type": host_type,
+        # Identifiant exposé pour les structures publiques uniquement, jamais
+        # pour un compte utilisateur.
+        "id": int(host_id) if host_type == "orga" and host_id.isdigit() else None,
         "name": host_name,
         "instagram": instagram,
     }
@@ -6684,10 +6715,14 @@ def committees_members(
         CommitteeMembership.committee_id == committee_id,
         CommitteeMembership.is_active.is_(True),
     ).order_by(CommitteeMembership.joined_at.asc()).all()
+    names = dict(
+        db.query(AppUser.id, AppUser.display_name).filter(AppUser.id.in_([row.user_id for row in rows])).all()
+    )
     return {
         "items": [
             {
                 "userId": row.user_id,
+                "displayName": names.get(row.user_id),
                 "role": row.role,
                 "joinedAt": row.joined_at.isoformat(),
                 "isActive": bool(row.is_active),
@@ -7027,6 +7062,13 @@ def committee_finances_put_budgets(
     return response
 
 
+def _bapteme_campaign_or_404(db: Session, committee_id: int, campaign_id: int) -> CommitteeBaptemeCampaign:
+    campaign = db.get(CommitteeBaptemeCampaign, campaign_id)
+    if campaign is None or campaign.committee_id != committee_id:
+        raise HTTPException(status_code=404, detail={'reason': 'campaign_not_found'})
+    return campaign
+
+
 def _committee_bapteme_campaign_payload(row: CommitteeBaptemeCampaign) -> dict[str, Any]:
     return {'id': row.id, 'committeeId': row.committee_id, 'yearId': row.year_id, 'name': row.name, 'isActive': bool(row.is_active), 'createdAt': row.created_at.isoformat()}
 
@@ -7136,6 +7178,7 @@ def committee_bapteme_invites(
 ):
     _require_committee_module()
     _require_committee_bapteme_manager(db, committee_id, user)
+    _bapteme_campaign_or_404(db, committee_id, campaignId)
     rows = db.query(CommitteeBaptemeInvite).filter(CommitteeBaptemeInvite.campaign_id == campaignId).order_by(CommitteeBaptemeInvite.id.desc()).all()
     return {'items': [{'id': r.id, 'campaignId': r.campaign_id, 'inviteCode': r.invite_code, 'blueDisplayName': r.blue_display_name, 'status': r.status, 'acceptedAt': r.accepted_at.isoformat() if r.accepted_at else None} for r in rows]}
 
@@ -7150,6 +7193,7 @@ def committee_bapteme_create_slot(
 ):
     _require_committee_module()
     _require_committee_bapteme_manager(db, committee_id, user)
+    _bapteme_campaign_or_404(db, committee_id, payload.campaignId)
     key = _require_idempotency(idempotency_key)
     existing = db.query(CommitteeBaptemeIdempotency).filter(CommitteeBaptemeIdempotency.committee_id == committee_id, CommitteeBaptemeIdempotency.action == 'slot_create', CommitteeBaptemeIdempotency.idempotency_key == key).first()
     if existing is not None:
@@ -7180,8 +7224,9 @@ def committee_bapteme_assign(
         return existing.response_json
     invite = db.get(CommitteeBaptemeInvite, payload.inviteId)
     slot = db.get(CommitteeBaptemeSlot, payload.slotId)
-    if invite is None or slot is None:
+    if invite is None or slot is None or invite.campaign_id != slot.campaign_id:
         raise HTTPException(status_code=404, detail={'reason': 'not_found'})
+    _bapteme_campaign_or_404(db, committee_id, slot.campaign_id)
     row = CommitteeBaptemeAssignment(invite_id=payload.inviteId, slot_id=payload.slotId)
     db.add(row)
     db.flush()
@@ -7201,6 +7246,11 @@ def committee_bapteme_incident_create(
 ):
     _require_committee_module()
     _require_committee_bapteme_manager(db, committee_id, user)
+    _bapteme_campaign_or_404(db, committee_id, payload.campaignId)
+    if payload.inviteId is not None:
+        invite = db.get(CommitteeBaptemeInvite, payload.inviteId)
+        if invite is None or invite.campaign_id != payload.campaignId:
+            raise HTTPException(status_code=404, detail={'reason': 'invite_not_found'})
     key = _require_idempotency(idempotency_key)
     existing = db.query(CommitteeBaptemeIdempotency).filter(CommitteeBaptemeIdempotency.committee_id == committee_id, CommitteeBaptemeIdempotency.action == 'incident_create', CommitteeBaptemeIdempotency.idempotency_key == key).first()
     if existing is not None:
@@ -7224,6 +7274,7 @@ def committee_bapteme_slots(
 ):
     _require_committee_module()
     _require_committee_bapteme_manager(db, committee_id, user)
+    _bapteme_campaign_or_404(db, committee_id, campaignId)
     rows = db.query(CommitteeBaptemeSlot).filter(CommitteeBaptemeSlot.campaign_id == campaignId).order_by(CommitteeBaptemeSlot.starts_at.asc()).all()
     return {'items': [{'id': r.id, 'campaignId': r.campaign_id, 'startsAt': r.starts_at.isoformat(), 'endsAt': r.ends_at.isoformat(), 'location': r.location, 'description': r.description} for r in rows]}
 
@@ -7237,6 +7288,7 @@ def committee_bapteme_export_invites_csv(
 ):
     _require_committee_module()
     _require_committee_bapteme_manager(db, committee_id, user)
+    _bapteme_campaign_or_404(db, committee_id, campaignId)
     rows = db.query(CommitteeBaptemeInvite).filter(CommitteeBaptemeInvite.campaign_id == campaignId).order_by(CommitteeBaptemeInvite.id.asc()).all()
     buf = io.StringIO()
     writer = csv.writer(buf)
@@ -7255,6 +7307,7 @@ def committee_bapteme_export_slots_csv(
 ):
     _require_committee_module()
     _require_committee_bapteme_manager(db, committee_id, user)
+    _bapteme_campaign_or_404(db, committee_id, campaignId)
     rows = db.query(CommitteeBaptemeSlot).filter(CommitteeBaptemeSlot.campaign_id == campaignId).order_by(CommitteeBaptemeSlot.starts_at.asc()).all()
     buf = io.StringIO()
     writer = csv.writer(buf)
@@ -10066,21 +10119,24 @@ def delete_event_cost(
 
 
 def _build_event_report_payload(db: Session, event_id: int) -> Dict[str, Any]:
+    # Une commande annulée est remboursée : elle ne compte ni en ventes ni en recettes.
+    kept = func.upper(Order.status).notin_(["CANCELLED", "CANCELED"])
+    item_name = func.coalesce(func.nullif(OrderItem.name_snapshot, ""), MenuItem.name, Drink.name)
+    category_name = func.coalesce(MenuCategory.name, func.lower(Drink.type))
     total_orders = (
-        db.scalar(select(func.count()).select_from(Order).where(Order.event_id == event_id)) or 0
+        db.scalar(select(func.count()).select_from(Order).where(Order.event_id == event_id, kept)) or 0
     )
     gross_revenue_cents = (
         db.scalar(
-            select(func.coalesce(func.sum(Order.total_cents), 0)).where(Order.event_id == event_id)
+            select(func.coalesce(func.sum(Order.total_cents), 0)).where(Order.event_id == event_id, kept)
         )
         or 0
     )
 
     item_rows = db.execute(
         select(
-            OrderItem.drink_id,
-            Drink.name,
-            Drink.type,
+            func.coalesce(OrderItem.menu_item_id, OrderItem.drink_id).label("item_id"),
+            item_name.label("name"),
             func.coalesce(func.sum(OrderItem.qty), 0).label("qty"),
             func.coalesce(func.sum(OrderItem.qty * OrderItem.unit_price_cents), 0).label(
                 "revenue_cents"
@@ -10089,8 +10145,10 @@ def _build_event_report_payload(db: Session, event_id: int) -> Dict[str, Any]:
         .select_from(OrderItem)
         .join(Order, Order.id == OrderItem.order_id)
         .join(Drink, Drink.id == OrderItem.drink_id, isouter=True)
-        .where(Order.event_id == event_id)
-        .group_by(OrderItem.drink_id, Drink.name, Drink.type)
+        .join(MenuItem, MenuItem.id == OrderItem.menu_item_id, isouter=True)
+        .join(MenuCategory, MenuCategory.id == MenuItem.category_id, isouter=True)
+        .where(Order.event_id == event_id, kept)
+        .group_by(func.coalesce(OrderItem.menu_item_id, OrderItem.drink_id), item_name)
         .order_by(func.sum(OrderItem.qty * OrderItem.unit_price_cents).desc())
     ).all()
 
@@ -10098,8 +10156,8 @@ def _build_event_report_payload(db: Session, event_id: int) -> Dict[str, Any]:
     for row in item_rows:
         by_item.append(
             {
-                "item_id": row.drink_id,
-                "name": row.name or "Unknown",
+                "item_id": row.item_id,
+                "name": row.name or "Produit supprimé",
                 "qty": int(row.qty or 0),
                 "revenue_cents": int(row.revenue_cents or 0),
             }
@@ -10107,7 +10165,7 @@ def _build_event_report_payload(db: Session, event_id: int) -> Dict[str, Any]:
 
     category_rows = db.execute(
         select(
-            Drink.type,
+            category_name.label("type"),
             func.coalesce(func.sum(OrderItem.qty), 0).label("qty"),
             func.coalesce(func.sum(OrderItem.qty * OrderItem.unit_price_cents), 0).label(
                 "revenue_cents"
@@ -10116,14 +10174,16 @@ def _build_event_report_payload(db: Session, event_id: int) -> Dict[str, Any]:
         .select_from(OrderItem)
         .join(Order, Order.id == OrderItem.order_id)
         .join(Drink, Drink.id == OrderItem.drink_id, isouter=True)
-        .where(Order.event_id == event_id)
-        .group_by(Drink.type)
+        .join(MenuItem, MenuItem.id == OrderItem.menu_item_id, isouter=True)
+        .join(MenuCategory, MenuCategory.id == MenuItem.category_id, isouter=True)
+        .where(Order.event_id == event_id, kept)
+        .group_by(category_name)
         .order_by(func.sum(OrderItem.qty * OrderItem.unit_price_cents).desc())
     ).all()
 
     by_category = []
     for row in category_rows:
-        category = (row.type or "").strip().lower() or "unknown"
+        category = (row.type or "").strip() or "Sans catégorie"
         by_category.append(
             {
                 "category": category,
@@ -10266,33 +10326,26 @@ def export_report_pdf(
 
     report = _build_event_report_payload(db, event_id)
 
+    from app.services.pdf_service import euros, text_pdf
+
+    accepted = int(db.query(func.count(EntryScanLog.id)).filter(EntryScanLog.event_id == event_id, EntryScanLog.decision == 'ACCEPT').scalar() or 0)
     lines = [
-        f"TORE REPORT EVENT #{event_id}",
-        f"Generated at: {report['generated_at']}",
-        "",
-        "SUMMARY",
-        f"Total orders: {report['sales']['total_orders']}",
-        f"Gross revenue (cents): {report['sales']['gross_revenue_cents']}",
-        f"Gross profit (cents): {report['profit']['gross_profit_cents']}",
-        "",
-        "ATTENDANCE",
-        f"Accepted scans: {int(db.query(func.count(EntryScanLog.id)).filter(EntryScanLog.event_id == event_id, EntryScanLog.decision == 'ACCEPT').scalar() or 0)}",
+        f"Soirée n° {event_id} - bilan généré le {now_utc().strftime('%d/%m/%Y %H:%M')} (UTC)",
+        "# Résumé",
+        f"Commandes : {report['sales']['total_orders']}",
+        f"Recettes : {euros(report['sales']['gross_revenue_cents'])}",
+        f"Résultat : {euros(report['profit']['gross_profit_cents'])}",
+        "# Entrées",
+        f"Entrées validées : {accepted}",
     ]
-
     if report["costs"]["lines"]:
-        lines.extend([
-            "",
-            "COSTS",
-            f"Total costs (cents): {report['costs']['total_cost_cents']}",
-        ])
-        for row in report["costs"]["lines"][:25]:
-            lines.append(f"- {row['label']} ({row['category']}): {row['amount_cents']}")
-
-    pdf_like = ("%PDF-1.4\n" + "\n".join(lines) + "\n%%EOF\n").encode("utf-8")
+        lines += ["# Coûts", f"Total : {euros(report['costs']['total_cost_cents'])}"]
+        lines += [f"- {row['label']} ({row['category']}) : {euros(row['amount_cents'])}" for row in report["costs"]["lines"]]
+    pdf_bytes = text_pdf(f"TORÈ - {event.name}", lines)
     log_event_action(db, event_id, user.id, "exports.report_generate", {"costs": len(report['costs']['lines'])})
     db.commit()
 
-    payload = io.BytesIO(pdf_like)
+    payload = io.BytesIO(pdf_bytes)
     headers = {"Content-Disposition": f'attachment; filename="event_report_{event_id}.pdf"'}
     return StreamingResponse(payload, media_type="application/pdf", headers=headers)
 
@@ -11879,7 +11932,9 @@ def list_orgas(
     last_active_at = case(
         (last_post_at.is_(None), last_member_at),
         (last_member_at.is_(None), last_post_at),
-        else_=func.max(last_post_at, last_member_at),
+        # Portable : max(a, b) scalaire n'existe qu'en SQLite, pas en Postgres.
+        (last_post_at >= last_member_at, last_post_at),
+        else_=last_member_at,
     )
 
     stmt = select(Organization, followers_count.label("followers_count"), last_active_at.label("last_active_at")).where(

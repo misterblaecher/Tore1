@@ -1,3 +1,5 @@
+import '../../shared/utils/api_date.dart';
+
 class ActiveHunt {
   const ActiveHunt(
       {required this.id,
@@ -16,7 +18,7 @@ class ActiveHunt {
         id: (json['id'] as num?)?.toInt() ?? 0,
         title: (json['title'] ?? 'Hunt').toString(),
         description: (json['description'] ?? '').toString(),
-        endsAt: DateTime.tryParse((json['endsAt'] ?? '').toString()),
+        endsAt: parseApiDate(json['endsAt']),
         checkpointsCount: (json['checkpointsCount'] as num?)?.toInt() ?? 0,
         myScore: (json['myScore'] as num?)?.toInt() ?? 0,
       );

@@ -7,6 +7,9 @@ import StructurePortalSettings from "@/components/StructurePortalSettings";
 import StructureDiscussions from "@/components/StructureDiscussions";
 import StructureEvents from "@/components/StructureEvents";
 import StructurePages from "@/components/StructurePages";
+import StructurePerks from "@/components/StructurePerks";
+import { StructureReports } from "@/components/StructureReports";
+import EventComparison from "@/components/EventComparison";
 import { publicWebUrl } from "@/lib/structure-portal";
 import "@/styles/forum.css";
 
@@ -45,7 +48,7 @@ export default function ForumStructurePage() {
 
   const activeSection = navItems.some(([key]) => key === section) || section === "settings" ? section : "dashboard";
   const canManage = dashboard.permissions.includes("structure.edit");
-  const required = activeSection === "accounting" ? "accounting.read" : activeSection === "audit" ? "audit.read" : activeSection === "settings" ? "structure.edit" : null;
+  const required = activeSection === "accounting" ? "accounting.read" : activeSection === "audit" ? "audit.read" : activeSection === "settings" ? "structure.edit" : activeSection === "reports" ? "visibility.manage" : activeSection === "perks" ? "event.manage" : null;
   if (required && !dashboard.permissions.includes(required)) return <main className="forum-main"><p className="forum-alert" role="alert">Cette rubrique est réservée aux rôles autorisés de cette structure.</p></main>;
   if (activeSection === "discussions") return <main className="forum-discussions-main" key={slug}><StructureDiscussions slug={slug} canManage={dashboard.permissions.includes("discussion.manage")} /></main>;
   return <main className="forum-main" key={slug}>
@@ -66,8 +69,10 @@ function Section({ section, slug, dashboard, canManage }: { section: string; slu
     case "members": return <Members slug={slug} canManage={allowed("member.manage")} />;
     case "documents": return <Documents slug={slug} canManage={allowed("document.manage")} />;
     case "albums": return <Albums slug={slug} canManage={allowed("album.manage")} />;
-    case "stats": return <StatsView slug={slug} />;
+    case "stats": return <><StatsView slug={slug} /><EventComparison slug={slug} /></>;
     case "accounting": return <StatsView slug={slug} />;
+    case "perks": return <StructurePerks slug={slug} />;
+    case "reports": return <StructureReports slug={slug} />;
     case "archives": return <Archives slug={slug} />;
     case "planning": return <PlanningSection slug={slug} canManage={allowed("planning.manage")} />;
     case "folklore": return <StructurePages slug={slug} canManage={allowed("page.manage")} />;

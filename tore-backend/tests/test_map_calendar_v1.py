@@ -30,6 +30,9 @@ def _seed_event(*, map_on: bool):
             starts_at=datetime.utcnow().replace(microsecond=0) - timedelta(hours=2),
             ends_at=datetime.utcnow().replace(microsecond=0) + timedelta(hours=4),
             modules_on={'map': map_on},
+            # Le calendrier est public : seules les soirées publiées y figurent.
+            visibility='PUBLIC',
+            publication_status='PUBLISHED',
         )
         s.add(event)
         s.commit()

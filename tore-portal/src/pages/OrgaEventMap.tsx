@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import Layout from '../ui/Layout'
+import UsefulPoints from '../ui/UsefulPoints'
 import { api } from '../lib/api'
 import { Button, Card, InlineAlert } from '../lib/ui'
 
@@ -115,6 +116,7 @@ export default function OrgaEventMap() {
       </Card>
 
       <Button disabled={saving || writeBlocked} onClick={save}>{saving ? 'Saving…' : 'Enregistrer'}</Button>
+      {eventId ? <UsefulPoints listPath={`/partner/portal/orga/events/${eventId}/map/points`} writePath={`/partner/portal/orga/events/${eventId}/map/points`} disabled={writeBlocked} /> : null}
     </Layout>
   )
 }

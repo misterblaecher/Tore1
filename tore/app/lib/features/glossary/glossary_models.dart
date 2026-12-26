@@ -1,3 +1,5 @@
+import '../../shared/utils/api_date.dart';
+
 class GlossaryCommittee {
   const GlossaryCommittee(
       {required this.id, required this.name, this.shortName});
@@ -79,10 +81,10 @@ class GlossaryTerm {
       isOfficial: json['isOfficial'] == true,
       status: (json['status'] ?? '').toString(),
       createdAt:
-          DateTime.tryParse((json['createdAt'] ?? '').toString())?.toUtc() ??
+          parseApiDate(json['createdAt'])?.toUtc() ??
               DateTime.now().toUtc(),
       updatedAt:
-          DateTime.tryParse((json['updatedAt'] ?? '').toString())?.toUtc() ??
+          parseApiDate(json['updatedAt'])?.toUtc() ??
               DateTime.now().toUtc(),
     );
   }
@@ -119,7 +121,7 @@ class GlossaryTermsPage {
           .toList(growable: false),
       nextCursor: json['nextCursor']?.toString(),
       serverTime:
-          DateTime.tryParse((json['serverTime'] ?? '').toString())?.toUtc(),
+          parseApiDate(json['serverTime'])?.toUtc(),
     );
   }
 

@@ -428,3 +428,7 @@
   .forum-dashboard-event__actions { margin-top: 18px; }
   .forum-dashboard-statline { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+.forum-compare { width: 100%; border-collapse: collapse; font-size: .8rem; }
+.forum-compare th, .forum-compare td { padding: 10px 12px; border-bottom: 1px solid #29262d; text-align: left; white-space: nowrap; }
+.forum-compare th small { display: block; color: #979297; font-weight: 400; }
+.forum-compare__bar { display: inline-block; height: 8px; margin-right: 8px; border-radius: 4px; background: #f4c430; vertical-align: middle; }

@@ -4,17 +4,33 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/auth/providers.dart';
+import '../../../state.dart' show apiProvider;
 import '../../../theme/da.dart';
 import '../../../ui/app_design_system.dart';
 import '../../../ui/da/da_widgets.dart';
+import '../../committees/presentation/committees_screens.dart';
+import '../../community/community_models.dart' show orgaRoleLabel;
 import '../../community/presentation/community_screen.dart';
 import '../../community/presentation/orga_detail_screen.dart';
+import '../../glossary/glossary_screens.dart';
 import '../../profile/data/profile_repository.dart';
 import '../../profile/domain/profile_models.dart';
 import '../../profile/presentation/profile_providers.dart';
+import '../../rewards/rewards_screen.dart';
+import '../../settings/display_settings.dart';
 import '../../../shared/widgets/require_auth_sheet.dart';
 
 /// Onglet « Profil » (maquette UI profil V2).
+/// Modules globaux allumés (comités, glossaire). Éteint ou injoignable : rien.
+final appModulesProvider =
+    FutureProvider.autoDispose<Map<String, dynamic>>((ref) async {
+  try {
+    return await ref.watch(apiProvider).modulesState();
+  } catch (_) {
+    return const {};
+  }
+});
+
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
 
@@ -155,6 +171,7 @@ class _OwnerProfileBody extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = result.profile;
     final affiliations = ref.watch(affiliationsProvider);
+    final modules = ref.watch(appModulesProvider).valueOrNull ?? const {};
     final capabilities = ref.watch(effectiveCapabilitiesProvider);
     final historyVisible = profile.privacy?.eventHistoryOptIn == true;
     return RefreshIndicator(
@@ -201,6 +218,34 @@ class _OwnerProfileBody extends ConsumerWidget {
             events: historyVisible ? profile.eventHistory.length : null,
             memberSince: _yearOf(profile.createdAt),
           ),
+          const SizedBox(height: 16),
+          DaButton.outlineGold(
+            label: 'Mes récompenses',
+            icon: Icons.emoji_events_outlined,
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const RewardsScreen()),
+            ),
+          ),
+          if (modules['committee_os'] == true) ...[
+            const SizedBox(height: 10),
+            DaButton.outlineGold(
+              label: 'Comités et baptême',
+              icon: Icons.groups_outlined,
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const CommitteesListScreen()),
+              ),
+            ),
+          ],
+          if (modules['folklore_glossary'] == true) ...[
+            const SizedBox(height: 10),
+            DaButton.outlineGold(
+              label: 'Glossaire du folklore',
+              icon: Icons.menu_book_outlined,
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const GlossaryHomeScreen()),
+              ),
+            ),
+          ],
           const SizedBox(height: 24),
           DaSectionHeader(
             'MES AFFILIATIONS',
@@ -225,6 +270,9 @@ class _OwnerProfileBody extends ConsumerWidget {
           const SizedBox(height: 24),
           const DaSectionHeader('CONFIDENTIALITÉ & VISIBILITÉ'),
           _PrivacyCard(profile: profile),
+          const SizedBox(height: 24),
+          const DaSectionHeader('AFFICHAGE'),
+          const DisplaySettingsCard(),
           const SizedBox(height: 24),
           const DaSectionHeader('Rôles et accès'),
           capabilities.when(
@@ -508,9 +556,8 @@ class _PrivacyCard extends ConsumerWidget {
         privacy.eventHistoryOptIn ? 'Activé' : 'Désactivé'
       ),
     ];
-    return Container(
-      decoration: DaDecor.card(),
-      clipBehavior: Clip.antiAlias,
+    return DaCard(
+      padding: EdgeInsets.zero,
       child: Column(
         children: [
           for (var i = 0; i < rows.length; i++) ...[
@@ -551,9 +598,8 @@ class _AffiliationsList extends StatelessWidget {
       children: items
           .map((item) => Padding(
                 padding: const EdgeInsets.only(bottom: 10),
-                child: Container(
-                  decoration: DaDecor.card(),
-                  clipBehavior: Clip.antiAlias,
+                child: DaCard(
+                  padding: EdgeInsets.zero,
                   child: ListTile(
                     contentPadding:
                         const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
@@ -566,10 +612,10 @@ class _AffiliationsList extends StatelessWidget {
                         style:
                             DaText.body.copyWith(fontWeight: FontWeight.w700)),
                     subtitle: Text([
-                      item.role,
+                      orgaRoleLabel(item.role),
                       _statusLabel(item.status),
                       if (item.mandate?.isNotEmpty == true) item.mandate!,
-                      _rawVisibility(item.visibility),
+                      _visibilityLabel(item.visibility),
                     ].join(' · ')),
                     trailing: item.structure.id > 0
                         ? const Icon(Icons.chevron_right)
@@ -612,8 +658,6 @@ class _AffiliationsList extends StatelessWidget {
     }
   }
 
-  static String _rawVisibility(ProfileVisibility value) =>
-      profileVisibilityToJson(value).replaceAll('_', ' ');
 }
 
 class _CapabilitiesCard extends StatelessWidget {
@@ -625,12 +669,14 @@ class _CapabilitiesCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final labels = <String>{
       ...capabilities.globalRoles,
-      ...capabilities.structures.map(
-          (item) => '${item['role']} · structure ${item['organization_id']}'),
+      ...capabilities.structures
+          .where((item) => item['role'] != 'FOLLOWER')
+          .map((item) =>
+              '${orgaRoleLabel('${item['role']}')} · ${item['name'] ?? 'structure ${item['organization_id']}'}'),
       ...capabilities.events
-          .map((item) => '${item['role']} · event ${item['event_id']}'),
+          .map((item) => '${orgaRoleLabel('${item['role']}')} · ${(item['event'] as Map?)?['name'] ?? 'soirée ${item['event_id']}'}'),
       ...capabilities.bars
-          .map((item) => '${item['role']} · bar ${item['bar_id']}'),
+          .map((item) => '${orgaRoleLabel('${item['role']}')} · ${(item['bar'] as Map?)?['name'] ?? 'bar ${item['bar_id']}'}'),
     }.where((item) => item != 'USER').toList();
     return DaCard(
       child: labels.isEmpty
