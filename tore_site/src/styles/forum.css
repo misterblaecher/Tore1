@@ -502,8 +502,8 @@
 .forum-venue__results button { display: flex; align-items: center; gap: 10px; padding: 11px 13px; border: 0; background: #141317; color: #f2f2f2; font-size: .84rem; text-align: left; cursor: pointer; }
 .forum-venue__results button:is(:hover, :focus-visible) { background: #26222a; outline: none; }
 .forum-venue__results p { padding: 11px 13px; background: #141317; }
-.forum-map { height: 340px; border: 1px solid #3b3337; border-radius: 10px; background: #111115; isolation: isolate; }
-.forum-map .leaflet-tile-pane { filter: grayscale(1) invert(1); }
-.forum-map .leaflet-control-zoom a { width: 38px; height: 38px; border-color: #6f5722; background: #17161a; color: #f4c430; line-height: 38px; }
-.forum-map .leaflet-control-attribution { background: rgba(10,10,10,.7); color: #cfcacc; font-size: 10px; }
+.forum-venue .forum-map { height: 340px; border: 1px solid #3b3337; border-radius: 10px; background: #111115; isolation: isolate; }
+.forum-venue .forum-map .leaflet-tile-pane { filter: grayscale(1) invert(1); }
+.forum-venue .forum-map .leaflet-control-zoom a { width: 38px; height: 38px; border-color: #6f5722; background: #17161a; color: #f4c430; line-height: 38px; }
+.forum-venue .forum-map .leaflet-control-attribution { background: rgba(10,10,10,.7); color: #cfcacc; font-size: 10px; }
 .forum-map__pin { border: 2px solid rgba(255,255,255,.85); border-radius: 50%; background: radial-gradient(circle, #fff 0 5px, #ba1733 6px); box-shadow: 0 0 14px 2px rgba(186,23,51,.7); }
