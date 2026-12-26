@@ -16,12 +16,12 @@ router = APIRouter(tags=["venues"])
 # (Bota et Sainte-Véronique : Wikipédia) le 26 décembre 2026.
 _KNOWN_VENUES = [
     ("Soirées", "L'Embuscade", "Rue d'Amay 4, 4000 Liège", 50.641288, 5.569559),
-    ("Soirées", "Saloon (étage de l'Embuscade)", "Rue d'Amay 4, 4000 Liège", 50.641288, 5.569559),
-    ("Soirées", "Le Pourquoi Pas", "Rue d'Amay 3, 4000 Liège", 50.641322, 5.569647),
+    ("Soirées", "Le Saloon", "Rue d'Amay 4, 4000 Liège", 50.641288, 5.569559),
+    ("Soirées", "Le Pourquoi Pas", "Rue d'Amay, 4000 Liège", 50.641288, 5.569559),
     ("Soirées", "L'École du Carré", "Rue Tête de Bœuf 19, 4000 Liège", 50.640786, 5.569452),
     ("Bleusailles", "Le Bota (Jardin botanique)", None, 50.634989, 5.561378),
-    ("Bleusailles", "Parc Sainte-Véronique", "Place Sainte-Véronique, 4000 Liège", 50.631755, 5.565225),
-    ("Baptêmes", "Le Chapi", "Rue de Droixhe 10, 4020 Liège", 50.647916, 5.615519),
+    ("Bleusailles", "Parc Sainte-Véronique", "Rue Louvrex, 4000 Liège", 50.632458, 5.564553),
+    ("Baptêmes et chapis", "Le Chapi", "Rue de Droixhe 10, 4020 Liège", 50.647916, 5.615519),
 ]
 
 
