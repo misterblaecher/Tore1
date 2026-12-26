@@ -66,6 +66,7 @@ def test_app_event_is_found_on_the_forum(monkeypatch):
     assert [e["id"] for e in public] == [event_id]
     assert public[0]["startsAt"].startswith("2030-07-01T20:00:00")
 
+    assert [e["id"] for e in client.get("/events", params={"city": "Liège"}).json()] == [event_id]
     detail = client.get(f"/events/{event_id}/public").json()
     assert detail["host"]["name"] == "Comité Pont"
     forum_url = detail["links"]["forumUrl"]

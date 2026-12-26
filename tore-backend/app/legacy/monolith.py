@@ -8596,6 +8596,7 @@ def create_event(
         raise HTTPException(status_code=400, detail={"reason": "invalid_host_type"})
     host_id = (payload.host_id or user.id).strip()
     host_display_name = user.display_name
+    default_city = None
     if host_type == "user":
         host_id = user.id
     else:
@@ -8605,6 +8606,7 @@ def create_event(
         if org is None or not _has_structure_capability(db, org_id, user, "event.create"):
             raise HTTPException(status_code=403, detail={"reason": "forbidden_host_orga"})
         host_display_name = org.name
+        default_city = org.city
 
     visibility = (payload.visibility or "PRIVATE").upper()
     if visibility not in {"PUBLIC", "PRIVATE"}:
@@ -8646,7 +8648,7 @@ def create_event(
         entry_price_cents=payload.entry_price_cents,
         currency=payload.currency.upper(),
         address=payload.address or (payload.venue.address if payload.venue else None),
-        city=payload.city,
+        city=payload.city or default_city,
         lat=payload.lat if payload.lat is not None else (payload.venue.lat if payload.venue else None),
         lng=payload.lng if payload.lng is not None else (payload.venue.lng if payload.venue else None),
     )

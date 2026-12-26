@@ -44,6 +44,11 @@ if DATABASE_URL.startswith("sqlite"):
 
     connect_args = {"check_same_thread": False}
 
+elif DATABASE_URL.startswith("postgres"):
+    # Les colonnes sont sans fuseau et contiennent de l'UTC : sans ceci, une date
+    # avec fuseau serait convertie dans celui configuré sur le serveur.
+    connect_args = {"options": "-c timezone=UTC"}
+
 engine = create_engine(DATABASE_URL, connect_args=connect_args)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
