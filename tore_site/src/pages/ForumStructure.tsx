@@ -13,6 +13,7 @@ import EventComparison from "@/components/EventComparison";
 import { publicWebUrl } from "@/lib/structure-portal";
 import "@/styles/forum.css";
 import { parseApiDate, toLocalInput } from "@/lib/api-date";
+import StructureAnnouncements from "@/components/StructureAnnouncements";
 
 type EventItem = { id: number; name: string; startsAt?: string | null; endsAt?: string | null; venue?: string | null; city?: string | null; description?: string | null; publicationStatus?: string; visibility?: string };
 type Member = { id: number; userId: string; displayName: string; email?: string | null; avatarUrl?: string | null; role: string; status: string; mandateLabel?: string | null; startsAt?: string | null; endsAt?: string | null };
@@ -116,6 +117,8 @@ function DashboardView({ slug, dashboard, canManage }: { slug: string; dashboard
         <div className="forum-dashboard-activity">{activity.length ? activity.map((item) => <div className="forum-dashboard-activity__item" key={`${item.kind}-${item.title}`}><span className="forum-dashboard-activity__icon">{item.kind === "discussion" ? <MessageSquare size={14} /> : <FileText size={14} />}</span><div><strong>{item.title}</strong><small>{item.meta}</small></div><time>{item.date ? dateLabel(item.date) : "À l’instant"}</time></div>) : <div className="forum-empty">Aucune activité récente.</div>}</div>
       </DashboardCard>
     </section>
+
+    <StructureAnnouncements structureId={dashboard.structure.id} canManage={canManage} />
 
     <section className="forum-dashboard-grid forum-dashboard-grid--three">
       <DashboardCard icon={<MessageSquare size={17} />} title="Discussions internes" action={<Link to={`/forum/structures/${slug}/discussions`}>Voir toutes <ArrowUpRight size={13} /></Link>}>

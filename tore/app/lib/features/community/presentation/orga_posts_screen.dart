@@ -40,7 +40,7 @@ class _OrgaPostsScreenState extends ConsumerState<OrgaPostsScreen> {
   Widget build(BuildContext context) {
     final api = ref.read(apiProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Posts orga')),
+      appBar: AppBar(title: const Text('Annonces')),
       body: FutureBuilder<Map<String, dynamic>>(
         future: api.listOrgaPosts(widget.orgId),
         builder: (context, snap) {
@@ -74,7 +74,7 @@ class _OrgaPostsScreenState extends ConsumerState<OrgaPostsScreen> {
                             child: TextField(
                                 controller: _composer,
                                 decoration: const InputDecoration(
-                                    hintText: 'Écrire un post...'))),
+                                    hintText: 'Écrire une annonce…'))),
                         IconButton(
                           onPressed:
                               canWrite(ref, intent: WriteIntent.nonCritical)
@@ -99,7 +99,7 @@ class _OrgaPostsScreenState extends ConsumerState<OrgaPostsScreen> {
                       child: ListTile(
                         title: Text(item['text']?.toString() ?? '-'),
                         subtitle:
-                            Text(item['author_user_id']?.toString() ?? ''),
+                            Text(item['author_name']?.toString() ?? ''),
                         trailing: widget.canModerate
                             ? PopupMenuButton<String>(
                                 onSelected: (value) async {

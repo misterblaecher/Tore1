@@ -79,6 +79,8 @@ def _orga_payload(db: Session, row: Organization) -> dict:
         "city": row.city,
         "org_type": row.org_type,
         "website_url": row.website_url,
+        "logo_url": row.logo_url,
+        "banner_url": row.banner_url,
         "instagram_handle": row.instagram_handle,
         "visibility": (row.visibility or "PRIVATE").upper(),
         "join_mode": (row.join_mode or "OPEN_MEMBERSHIP").upper(),
@@ -262,8 +264,7 @@ def update_organization_compat(
     if payload.instagram is not None:
         org.instagram_handle = payload.instagram.strip() or None
     if payload.logoUrl is not None:
-        # Keep the historical /orgas wire behavior untouched.
-        org.website_url = payload.logoUrl.strip() or None
+        org.logo_url = payload.logoUrl.strip() or None
     if payload.join_mode is not None:
         org.join_mode = payload.join_mode.upper()
     if payload.visibility == "PUBLIC" and not structure_is_published(db, org):

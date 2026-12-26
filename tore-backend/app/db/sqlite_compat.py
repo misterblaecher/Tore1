@@ -231,6 +231,12 @@ def ensure_organization_tables(engine: Engine) -> None:
     if engine.dialect.name != "sqlite":
         return
 
+    committee_cols = _table_columns(engine, "committees")
+    if committee_cols and "organization_id" not in committee_cols:
+        with engine.begin() as conn:
+            conn.execute(text("ALTER TABLE committees ADD COLUMN organization_id INTEGER"))
+            conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_committees_organization_id ON committees (organization_id)"))
+
     with engine.begin() as conn:
         conn.execute(text("""
             CREATE TABLE IF NOT EXISTS organizations (

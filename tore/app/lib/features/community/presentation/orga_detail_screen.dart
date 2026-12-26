@@ -14,6 +14,7 @@ import '../../events/presentation/event_hub_screen.dart';
 import '../../events/presentation/event_manage_landing_screen.dart';
 import '../../events/presentation/event_public_screen.dart';
 import '../../../state.dart';
+import '../../../ui/da/da_widgets.dart' show DaAvatar;
 import '../../../ui/components/tore_card.dart';
 import '../../../ui/components/tore_chip.dart';
 import '../../../ui/components/tore_cta.dart';
@@ -25,6 +26,7 @@ import 'orga_invites_admin_screen.dart';
 import 'orga_members_admin_screen.dart';
 import 'orga_posts_screen.dart';
 import 'orga_settings_screen.dart';
+import 'structure_workspace_screen.dart';
 
 class OrgaDetailScreen extends ConsumerStatefulWidget {
   const OrgaDetailScreen({super.key, required this.orgId, this.myRole});
@@ -40,8 +42,28 @@ class _OrgaDetailScreenState extends ConsumerState<OrgaDetailScreen> {
   String _idem() =>
       'orga-detail-${DateTime.now().millisecondsSinceEpoch}-${Random().nextInt(9999)}';
 
-  bool get _isAdmin => widget.myRole == 'OWNER' || widget.myRole == 'MANAGER';
+  String? _fetchedRole;
+  String? get _role => widget.myRole ?? _fetchedRole;
+  bool get _isAdmin => canManageStructure(_role);
   bool _adminTab = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.myRole == null) _loadRole();
+  }
+
+  /// Ouvert depuis l'accueil, un QR ou le Forum : le rôle n'est pas fourni.
+  Future<void> _loadRole() async {
+    try {
+      final result =
+          await ref.read(apiProvider).orgaMyMembership(orgId: widget.orgId);
+      final membership = result['membership'];
+      if (!mounted || membership is! Map) return;
+      if (membership['status']?.toString().toUpperCase() != 'ACTIVE') return;
+      setState(() => _fetchedRole = membership['role']?.toString());
+    } catch (_) {}
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -133,6 +155,13 @@ class _OrgaDetailScreenState extends ConsumerState<OrgaDetailScreen> {
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      if ((orga['logo_url'] ?? '').toString().isNotEmpty) ...[
+                        DaAvatar(
+                            name: orga['name']?.toString() ?? '',
+                            imageUrl: orga['logo_url'].toString(),
+                            size: 64),
+                        const SizedBox(height: 10),
+                      ],
                       Text(orga['description']?.toString() ?? '-'),
                       const SizedBox(height: 8),
                       Wrap(spacing: 8, runSpacing: 8, children: [
@@ -216,6 +245,22 @@ class _OrgaDetailScreenState extends ConsumerState<OrgaDetailScreen> {
                 icon: const Icon(Icons.open_in_new),
                 label: const Text('Voir la page Forum'),
               ),
+              if (status == MembershipStatus.active &&
+                  myMembership?.role != MembershipRole.follower &&
+                  (orga['slug'] ?? '').toString().isNotEmpty) ...[
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => StructureWorkspaceScreen(
+                          slug: orga['slug'].toString(),
+                          name: orga['name']?.toString() ?? 'Structure'),
+                    ),
+                  ),
+                  icon: const Icon(Icons.forum_outlined),
+                  label: const Text('Discussions et planning'),
+                ),
+              ],
               const SizedBox(height: 12),
               if (_isAdmin)
                 ToreCard(
@@ -253,7 +298,7 @@ class _OrgaDetailScreenState extends ConsumerState<OrgaDetailScreen> {
                             MaterialPageRoute(
                                 builder: (_) => OrgaMembersAdminScreen(
                                     orgId: widget.orgId,
-                                    myRole: widget.myRole ?? 'MANAGER')))),
+                                    myRole: _role ?? 'MANAGER')))),
                     ToreListRow(
                         title: 'Paramètres',
                         subtitle: 'Visibilité, join mode, infos',
@@ -262,8 +307,8 @@ class _OrgaDetailScreenState extends ConsumerState<OrgaDetailScreen> {
                                 builder: (_) =>
                                     OrgaSettingsScreen(orgId: widget.orgId)))),
                     ToreListRow(
-                        title: 'Posts',
-                        subtitle: '${posts.length} post(s)',
+                        title: 'Annonces',
+                        subtitle: '${posts.length} publiée(s)',
                         onTap: () => Navigator.of(context).push(
                             MaterialPageRoute(
                                 builder: (_) => OrgaPostsScreen(

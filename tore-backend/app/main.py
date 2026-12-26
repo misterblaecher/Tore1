@@ -12,6 +12,7 @@ from app.routers.structure_claims import router as claims
 from app.routers.structure_claim_review import router as claim_review
 from app.routers.structure_lifecycle import router as lifecycle
 from app.routers.structure_rbac import router as rbac
+from app.services import committee_bridge as _committee_bridge  # noqa: F401  (règle : un changement de rôle annule les droits attribués)
 from app.routers.structure_visibility import router as visibility
 from app.routers.structure_seo import router as seo
 from app.routers.forum_planning import router as planning
