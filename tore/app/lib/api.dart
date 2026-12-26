@@ -1690,6 +1690,19 @@ class Api {
     return Map<String, dynamic>.from(res.data as Map);
   }
 
+  /// Lieux prédéfinis, communs avec le Forum.
+  Future<List<Map<String, dynamic>>> venues({String? structure}) async {
+    final res = await _client.dio.get(
+      '/venues',
+      queryParameters: {if (structure != null) 'structure': structure},
+    );
+    final items = (res.data as Map)['items'] as List? ?? const [];
+    return items
+        .whereType<Map>()
+        .map((row) => Map<String, dynamic>.from(row))
+        .toList();
+  }
+
   Future<Map<String, dynamic>> createEventV1({
     required Map<String, dynamic> payload,
     required String idempotencyKey,

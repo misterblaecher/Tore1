@@ -20,7 +20,7 @@ type RichEvent = {
   id: number; name: string; description?: string | null; startsAt?: string | null; endsAt?: string | null;
   venue?: string | null; city?: string | null; capacity?: number | null; entryPriceCents: number; tariffs: Tariff[];
   banner?: { fileId: string; name: string; mime: string; size: number; visibility: string; structureId: number } | null;
-  bannerUrl?: string | null; theme?: string | null; modulesOn: Record<string, boolean>; visibility: "PUBLIC" | "PRIVATE"; publicationStatus: "DRAFT" | "PUBLISHED"; eventState: string;
+  address?: string | null; lat?: number | null; lng?: number | null; bannerUrl?: string | null; theme?: string | null; modulesOn: Record<string, boolean>; visibility: "PUBLIC" | "PRIVATE"; publicationStatus: "DRAFT" | "PUBLISHED"; eventState: string;
   relation: Relation; effectivePermissions: Permissions; owner?: Relation | null; cohosts: Relation[]; staff?: Staff | null;
   documents?: EventDocument[] | null; albums?: EventAlbum[] | null; finance?: { revenueCents: number; costsCents: number; resultCents: number } | null; canReadFinance: boolean;
 };
@@ -97,7 +97,7 @@ function EventEditor({ slug, eventId }: { slug: string; eventId: number }) {
     <div className="forum-main__head"><div><StatusBadge item={data}/><h1>{data.name}</h1><p>{published ? "Visible par tous sur le Forum et dans l’application." : "Seuls les organisateurs voient cette soirée."}</p></div>
       <div className="forum-inline">{published ? <><Link className="forum-button forum-button--primary" to={forumEventPath(data)}>Voir la page publique</Link><a className="forum-button forum-button--ghost" href={appEventUrl(eventId)}>Voir dans l’app</a></> : null}{can?.publish ? published ? <button className="forum-button forum-button--ghost" disabled={busy} onClick={() => void unpublish()}>Repasser en brouillon</button> : <button className="forum-button forum-button--primary" disabled={busy} onClick={() => void publish()}>{busy ? "Un instant…" : "Publier la soirée"}</button> : null}</div></div>
     <form noValidate onSubmit={save}>
-      <EventPageForm value={draft} onChange={(next) => { setSaved(false); setError(null); setDraft(next); }} organizer={data.owner?.structure.name ?? data.relation.structure.name} coverUrl={data.bannerUrl} disabled={!can?.edit || busy} onPoster={(file) => void run(async () => { await uploadEventBanner(slug, eventId, file); refresh(); })}>
+      <EventPageForm structure={slug} value={draft} onChange={(next) => { setSaved(false); setError(null); setDraft(next); }} organizer={data.owner?.structure.name ?? data.relation.structure.name} coverUrl={data.bannerUrl} disabled={!can?.edit || busy} onPoster={(file) => void run(async () => { await uploadEventBanner(slug, eventId, file); refresh(); })}>
         <section className="forum-card forum-form" style={{ marginTop: 14 }}><Tariffs tariffs={tariffs} disabled={!can?.edit} onChange={(next) => { setSaved(false); setTariffs(next); }}/></section>
       </EventPageForm>
       <div className="forum-savebar">{error ? <span className="forum-danger" role="alert">{error}</span> : <span className="forum-muted" role="status">{saved ? "Modifications enregistrées." : "Cliquez sur un texte pour le modifier."}</span>}

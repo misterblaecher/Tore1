@@ -98,6 +98,9 @@ Map<String, dynamic> buildEventCreatePayload({
   String? hostId,
   required String venueName,
   required String venueAddress,
+  double? venueLat,
+  double? venueLng,
+  String? venueCity,
   required Map<String, bool> modulesOn,
   required bool isFree,
   required String price,
@@ -109,7 +112,16 @@ Map<String, dynamic> buildEventCreatePayload({
   'visibility': visibility,
   'host_type': hostType,
   if (hostId != null) 'host_id': hostId,
-  'venue': {'name': venueName.trim(), 'address': venueAddress.trim()},
+  'venue': {
+    'name': venueName.trim(),
+    'address': venueAddress.trim(),
+    // Sans position, la soirée ne peut pas apparaître sur la carte.
+    if (venueLat != null && venueLng != null) ...{
+      'lat': venueLat,
+      'lng': venueLng,
+    },
+  },
+  if (venueCity != null && venueCity.isNotEmpty) 'city': venueCity,
   'modulesOn': Map<String, bool>.from(modulesOn),
   'rulesFlags': <String, dynamic>{},
   'entry_price_cents': isFree ? 0 : parseEntryPriceCents(price)!,
