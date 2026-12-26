@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/auth/providers.dart';
+import '../../../core/routing/forum_link.dart';
 import '../../../state.dart' show apiProvider;
 import '../../../theme/da.dart';
 import '../../../ui/app_design_system.dart';
@@ -225,6 +226,12 @@ class _OwnerProfileBody extends ConsumerWidget {
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const RewardsScreen()),
             ),
+          ),
+          const SizedBox(height: 10),
+          DaButton.outlineGold(
+            label: 'Ouvrir le Forum',
+            icon: Icons.forum_outlined,
+            onPressed: () => openForum(context, forumHomeUrl),
           ),
           if (modules['committee_os'] == true) ...[
             const SizedBox(height: 10),

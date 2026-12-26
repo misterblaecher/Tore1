@@ -12,6 +12,7 @@ import 'core/routing/app_deep_link_router.dart';
 import 'features/auth/presentation/welcome_screen.dart';
 import 'features/bars/presentation/bar_detail_screen.dart';
 import 'features/bars/presentation/bars_screen.dart';
+import 'features/community/presentation/orga_detail_screen.dart';
 import 'features/discovery/presentation/discovery_screen.dart';
 import 'features/events/presentation/event_public_screen.dart';
 import 'features/menu_market/presentation/menu_screen.dart';
@@ -33,6 +34,7 @@ import 'features/system/presentation/update_required_screen.dart';
 import 'theme/da.dart';
 import 'theme/tore_theme.dart';
 import 'shared/widgets/network_banner.dart';
+import 'shared/widgets/require_auth_sheet.dart';
 
 class ToreMvpApp extends ConsumerWidget {
   const ToreMvpApp({super.key});
@@ -128,6 +130,11 @@ class ToreMvpApp extends ConsumerWidget {
             return MaterialPageRoute(
               settings: settings,
               builder: (_) => BarDetailScreen(barId: deepLink.id!),
+            );
+          case AppDeepLinkKind.orga:
+            return MaterialPageRoute(
+              settings: settings,
+              builder: (_) => _OrgaDeepLinkGate(orgId: deepLink.id!),
             );
           case AppDeepLinkKind.qr:
             return MaterialPageRoute(
@@ -279,6 +286,46 @@ class _ToreMvpShellState extends ConsumerState<ToreMvpShell>
                   ref.read(shellTabProvider.notifier).state = next,
             )
           : null,
+    );
+  }
+}
+
+/// Structure ouverte depuis le Forum : attend la session avant de charger.
+class _OrgaDeepLinkGate extends ConsumerWidget {
+  const _OrgaDeepLinkGate({required this.orgId});
+
+  final int orgId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final session = ref.watch(authSessionProvider);
+    if (session.isAuthed) return OrgaDetailScreen(orgId: orgId);
+    final waiting = session.status == AuthStatus.unknown ||
+        session.status == AuthStatus.loading;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Structure')),
+      body: Center(
+        child: waiting
+            ? const CircularProgressIndicator()
+            : Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text(
+                      'Connecte-toi avec ton compte TORÈ pour ouvrir cette structure.',
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 16),
+                    FilledButton.icon(
+                      onPressed: () => RequireAuthSheet.show(context),
+                      icon: const Icon(Icons.login),
+                      label: const Text('Se connecter'),
+                    ),
+                  ],
+                ),
+              ),
+      ),
     );
   }
 }

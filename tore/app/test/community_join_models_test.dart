@@ -31,4 +31,15 @@ void main() {
             status: MembershipStatus.active),
         'Quitter');
   });
+
+  test('les rôles de gestion du Forum sont reconnus dans l’app', () {
+    for (final role in ['OWNER', 'PRESIDENT', 'VICE_PRESIDENT', 'ADMIN']) {
+      expect(canManageStructure(role), isTrue, reason: role);
+    }
+    for (final role in ['MEMBER', 'TREASURER', 'FOLLOWER', '', null]) {
+      expect(canManageStructure(role), isFalse, reason: '$role');
+    }
+    expect(orgaRoleLabel('SECRETARY'), 'Secrétaire');
+    expect(orgaTypeLabel('CIRCLE'), 'Cercle');
+  });
 }

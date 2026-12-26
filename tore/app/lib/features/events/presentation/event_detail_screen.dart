@@ -8,6 +8,7 @@ import '../../../core/auth/providers.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/network/error_mapper.dart';
 import '../../../core/network/network_state_provider.dart';
+import '../../../core/routing/forum_link.dart';
 import '../../../shared/utils/credits_label.dart';
 import '../../../shared/utils/event_labels.dart';
 import '../../../shared/widgets/require_auth_sheet.dart';
@@ -396,6 +397,14 @@ class _EventDetailBody extends StatelessWidget {
           icon: Icons.share_outlined,
           onPressed: onShare,
         ),
+        if (event.forumUrl != null) ...[
+          const SizedBox(height: AppSpacing.sm),
+          ToreButton.secondary(
+            label: 'Voir sur le Forum',
+            icon: Icons.forum_outlined,
+            onPressed: () => openForum(context, event.forumUrl),
+          ),
+        ],
         const SizedBox(height: AppSpacing.sm),
         EventInterestCard(eventId: event.id),
         const SizedBox(height: 8),

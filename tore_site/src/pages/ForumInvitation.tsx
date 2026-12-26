@@ -3,6 +3,7 @@ import { CheckCircle2, Clock3, LogIn, ShieldCheck, XCircle } from "lucide-react"
 import { Link, useParams } from "react-router-dom";
 import { apiFetch, ApiError } from "@/lib/api";
 import "@/styles/forum.css";
+import { parseApiDate } from "@/lib/api-date";
 
 type InvitationPreview = {
   structure: { name: string; slug: string; logoUrl?: string | null };
@@ -80,7 +81,7 @@ export default function ForumInvitationPage() {
       <div className="forum-section-title"><div><span className="forum-eyebrow">Invitation membre</span><h1>{preview?.structure.name || "Invitation TORÈ"}</h1></div><ShieldCheck size={24} /></div>
       {preview ? <>
         <p>Invitation pour <strong>{preview.emailMasked}</strong> avec le rôle <strong>{preview.invitedRole}</strong>.</p>
-        <div className="forum-inline"><span className="forum-badge">{preview.status}</span><span className="forum-muted"><Clock3 size={14} /> expire le {new Intl.DateTimeFormat("fr-BE", { dateStyle: "medium", timeStyle: "short" }).format(new Date(preview.expiresAt))}</span></div>
+        <div className="forum-inline"><span className="forum-badge">{preview.status}</span><span className="forum-muted"><Clock3 size={14} /> expire le {new Intl.DateTimeFormat("fr-BE", { dateStyle: "medium", timeStyle: "short" }).format(parseApiDate(preview.expiresAt))}</span></div>
         <p className="forum-muted" style={{ marginTop: 14 }}>{STATUS_COPY[preview.status]}</p>
       </> : null}
       {message ? <div className="forum-alert" style={{ marginTop: 16 }}>{message}</div> : null}

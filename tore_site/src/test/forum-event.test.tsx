@@ -61,7 +61,7 @@ describe("Forum public event route", () => {
     expect(screen.getAllByText("Le Carré · Rue des Dominicains · Liège").length).toBeGreaterThan(0);
     expect(screen.getByText("Une édition mémorable.")).toBeInTheDocument();
     expect(screen.getByText("420")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Continuer dans TORÈ/i })).toHaveAttribute("href", "/rejoindre?event=42");
+    expect(screen.getByRole("link", { name: /Continuer dans TORÈ/i })).toHaveAttribute("href", expect.stringMatching(/\/#\/event\/42$/));
     expect(screen.getByRole("link", { name: /Ouvrir l’app/i })).toHaveAttribute("href", "tore://event/42");
     expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining("/forum/events/recap-night-42"), expect.anything());
   });

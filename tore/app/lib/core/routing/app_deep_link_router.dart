@@ -4,6 +4,7 @@ enum AppDeepLinkKind {
   bar,
   eventMenu,
   barMenu,
+  orga,
   qr,
 }
 
@@ -58,6 +59,11 @@ class AppDeepLinkRouter {
         return id == null
             ? null
             : AppDeepLink(kind: AppDeepLinkKind.bar, id: id);
+      case 'orga':
+        final id = _positiveInt(segments.length >= 2 ? segments[1] : null);
+        return id == null
+            ? null
+            : AppDeepLink(kind: AppDeepLinkKind.orga, id: id);
       case 'menu':
         if (segments.length < 3) return null;
         final scope = segments[1].toLowerCase();
@@ -82,15 +88,20 @@ class AppDeepLinkRouter {
   }
 
   bool _isSupported(Uri uri) {
-    if (uri.scheme == 'tore') return true;
+    if (uri.scheme == 'tore' || _isAppRoute(uri)) return true;
     return uri.scheme == 'https' && _httpsHosts.contains(uri.host.toLowerCase());
   }
+
+  /// Route interne de la version web (`…/#/event/42`) : ni schéma ni hôte.
+  bool _isAppRoute(Uri uri) =>
+      !uri.hasScheme && !uri.hasAuthority && uri.path.startsWith('/');
 
   AppDeepLink? _parseLegacyOpen(Uri uri) {
     final isCompatibleHttpsOpen = uri.scheme == 'https' &&
         _httpsHosts.contains(uri.host.toLowerCase()) &&
         uri.path == '/open';
-    final isLegacyScheme = uri.scheme == 'tore' && uri.host == 'open';
+    final isLegacyScheme = (uri.scheme == 'tore' && uri.host == 'open') ||
+        (_isAppRoute(uri) && uri.path == '/open');
     if (!isCompatibleHttpsOpen && !isLegacyScheme) return null;
 
     final type = uri.queryParameters['type']?.trim().toLowerCase();
@@ -106,6 +117,10 @@ class AppDeepLinkRouter {
         return id == null
             ? null
             : AppDeepLink(kind: AppDeepLinkKind.join, id: id);
+      case 'orga':
+        return id == null
+            ? null
+            : AppDeepLink(kind: AppDeepLinkKind.orga, id: id);
       case 'menu':
         return id == null
             ? null

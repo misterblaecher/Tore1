@@ -4801,10 +4801,9 @@ def _export_payload_for_user(db: Session, user: AppUser) -> dict[str, Any]:
     committee_memberships = [
         {
             "committee_id": row.committee_id,
-            "year_id": row.year_id,
             "role": row.role,
-            "status": row.status,
-            "created_at": _serialize_dt(row.created_at),
+            "status": "ACTIVE" if row.is_active else "INACTIVE",
+            "created_at": _serialize_dt(row.joined_at),
         }
         for row in db.query(CommitteeMembership).filter(CommitteeMembership.user_id == user.id).order_by(CommitteeMembership.id.desc()).all()
     ]
@@ -5667,7 +5666,7 @@ def list_all_events(
                 eventState=runtime_state,
                 venue=row.venue or (bar.name if bar else None),
                 barName=bar.name if bar else None,
-                city=bar.city if bar else None,
+                city=row.city or (bar.city if bar else None),
                 host=_event_public_host_summary(db, row),
                 modulesOn=_compact_public_modules(db, row.id),
                 visibility=(row.visibility or "PRIVATE").upper(),
@@ -5818,6 +5817,7 @@ def _event_public_payload(db: Session, event: Event) -> dict[str, Any]:
             "webUrl": f"{public_base}/event/{event.id}",
             "openUrl": f"{public_base}/open?type=event&id={event.id}",
             "deeplink": f"tore://open?type=event&id={event.id}",
+            "forumUrl": _forum_event_url(event),
         },
         "flags": {
             "canJoin": runtime_state not in {"CLOSED", "FROZEN"},
@@ -6002,6 +6002,17 @@ def _committee_default_permissions(role: str) -> dict[str, bool]:
     return mapping.get(role_norm, mapping["MEMBER"])
 
 
+def _membership_permissions(db: Session, membership: CommitteeMembership) -> dict[str, bool]:
+    perms = _committee_permissions(db, membership.committee_id, membership.role)
+    committee = db.get(Committee, membership.committee_id)
+    if committee is not None and committee.organization_id is not None:
+        from app.services.committee_bridge import is_treasurer
+
+        if is_treasurer(db, committee, membership.user_id):
+            perms = {**perms, "can_manage_finances": True}
+    return perms
+
+
 def _committee_permissions(db: Session, committee_id: int, role: str) -> dict[str, bool]:
     custom = db.query(CommitteeRolePermission).filter(
         CommitteeRolePermission.committee_id == committee_id,
@@ -6024,7 +6035,35 @@ def _committee_active_year(db: Session, committee_id: int) -> Optional[Committee
     ).order_by(CommitteeYear.id.desc()).first()
 
 
+def _optional_user(db: Session, authorization: Optional[str]) -> Optional[AppUser]:
+    raw = _extract_bearer_token(authorization)
+    return _resolve_app_user_from_token(raw, db) if raw else None
+
+
+def _visible_committee_or_404(db: Session, committee_id: int, user: Optional[AppUser]) -> Committee:
+    from app.services.committee_bridge import can_see_committee
+
+    committee = db.get(Committee, committee_id)
+    if committee is None or not can_see_committee(db, committee, user.id if user else None):
+        raise HTTPException(status_code=404, detail="Committee not found")
+    return committee
+
+
+def _reject_if_linked(committee: Committee) -> None:
+    """Les membres d'un comité relié se gèrent dans sa structure."""
+    if committee.organization_id is not None:
+        raise HTTPException(
+            status_code=409,
+            detail={"reason": "managed_by_structure", "organizationId": committee.organization_id},
+        )
+
+
 def _committee_membership(db: Session, committee_id: int, user_id: str) -> Optional[CommitteeMembership]:
+    committee = db.get(Committee, committee_id)
+    if committee is not None and committee.organization_id is not None:
+        from app.services.committee_bridge import sync_member
+
+        sync_member(db, committee, user_id)
     return db.query(CommitteeMembership).filter(
         CommitteeMembership.committee_id == committee_id,
         CommitteeMembership.user_id == user_id,
@@ -6054,9 +6093,9 @@ def _committee_me_payload(db: Session, committee_id: int, user: AppUser) -> dict
             "joinedAt": membership.joined_at.isoformat(),
             "isActive": bool(membership.is_active),
         },
-        "permissions": _committee_permissions(db, committee_id, membership.role),
-        "canManageFinances": bool(_committee_permissions(db, committee_id, membership.role).get("can_manage_finances", False)),
-        "canManageBapteme": bool(_committee_permissions(db, committee_id, membership.role).get("can_manage_bapteme", False)),
+        "permissions": _membership_permissions(db, membership),
+        "canManageFinances": bool(_membership_permissions(db, membership).get("can_manage_finances", False)),
+        "canManageBapteme": bool(_membership_permissions(db, membership).get("can_manage_bapteme", False)),
         "activeYear": active_year.year_label if active_year else None,
     }
 
@@ -6065,7 +6104,7 @@ def _require_committee_admin(db: Session, committee_id: int, user: AppUser) -> C
     membership = _committee_membership(db, committee_id, user.id)
     if membership is None:
         raise HTTPException(status_code=403, detail={"reason": "not_member"})
-    perms = _committee_permissions(db, committee_id, membership.role)
+    perms = _membership_permissions(db, membership)
     if not perms.get("can_manage_members", False):
         raise HTTPException(status_code=403, detail={"reason": "forbidden"})
     return membership
@@ -6086,7 +6125,7 @@ def _require_committee_finance_manager(db: Session, committee_id: int, user: App
     membership = _committee_membership(db, committee_id, user.id)
     if membership is None:
         raise HTTPException(status_code=403, detail={"reason": "not_member"})
-    perms = _committee_permissions(db, committee_id, membership.role)
+    perms = _membership_permissions(db, membership)
     if not perms.get("can_manage_finances", False):
         raise HTTPException(status_code=403, detail={"reason": "forbidden"})
     return membership
@@ -6096,7 +6135,7 @@ def _require_committee_bapteme_manager(db: Session, committee_id: int, user: App
     membership = _committee_membership(db, committee_id, user.id)
     if membership is None:
         raise HTTPException(status_code=403, detail={"reason": "not_member"})
-    perms = _committee_permissions(db, committee_id, membership.role)
+    perms = _membership_permissions(db, membership)
     if not perms.get("can_manage_bapteme", False):
         raise HTTPException(status_code=403, detail={"reason": "forbidden"})
     return membership
@@ -6233,7 +6272,7 @@ def _committee_can_moderate_glossary(db: Session, committee_id: int, membership:
     role = (membership.role or "MEMBER").upper()
     if role in {"ADMIN", "MOD", "OWNER"}:
         return True
-    perms = _committee_permissions(db, committee_id, membership.role)
+    perms = _membership_permissions(db, membership)
     return bool(perms.get("canModerateForum"))
 
 
@@ -6557,14 +6596,26 @@ def admin_purge_run(idempotency_key: Optional[str] = Header(default=None, alias=
 
 
 @app.get("/committees")
-def committees_list(db: Session = Depends(get_db)):
+def committees_list(
+    db: Session = Depends(get_db),
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+):
+    from app.services.committee_bridge import can_see_committee, ensure_linked_committees
+
     _require_committee_module()
-    rows = db.query(Committee).order_by(Committee.name.asc()).all()
+    ensure_linked_committees(db)
+    viewer = _optional_user(db, authorization)
+    rows = [
+        row
+        for row in db.query(Committee).order_by(Committee.name.asc()).all()
+        if can_see_committee(db, row, viewer.id if viewer else None)
+    ]
     return [
         {
             "id": row.id,
             "name": row.name,
             "slug": row.slug,
+            "organizationId": row.organization_id,
             "descriptionPublic": row.description_public,
             "logoUrl": row.logo_url,
             "createdAt": row.created_at.isoformat(),
@@ -6574,16 +6625,25 @@ def committees_list(db: Session = Depends(get_db)):
 
 
 @app.get("/committees/{committee_id}")
-def committees_get(committee_id: int, db: Session = Depends(get_db)):
+def committees_get(
+    committee_id: int,
+    db: Session = Depends(get_db),
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+):
+    from app.services.committee_bridge import ensure_linked_committees
+
     _require_committee_module()
-    row = db.get(Committee, committee_id)
-    if row is None:
-        raise HTTPException(status_code=404, detail="Committee not found")
+    ensure_linked_committees(db)
+    row = _visible_committee_or_404(db, committee_id, _optional_user(db, authorization))
+    org = db.get(Organization, row.organization_id) if row.organization_id is not None else None
     active_year = _committee_active_year(db, committee_id)
     return {
         "id": row.id,
         "name": row.name,
         "slug": row.slug,
+        "organizationId": row.organization_id,
+        "structureSlug": org.slug if org else None,
+        "forumUrl": _forum_structure_url(db, org) if org else None,
         "descriptionPublic": row.description_public,
         "logoUrl": row.logo_url,
         "createdAt": row.created_at.isoformat(),
@@ -6592,11 +6652,13 @@ def committees_get(committee_id: int, db: Session = Depends(get_db)):
 
 
 @app.get("/committees/{committee_id}/years")
-def committees_years(committee_id: int, db: Session = Depends(get_db)):
+def committees_years(
+    committee_id: int,
+    db: Session = Depends(get_db),
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+):
     _require_committee_module()
-    committee = db.get(Committee, committee_id)
-    if committee is None:
-        raise HTTPException(status_code=404, detail="Committee not found")
+    _visible_committee_or_404(db, committee_id, _optional_user(db, authorization))
     rows = db.query(CommitteeYear).filter(CommitteeYear.committee_id == committee_id).order_by(CommitteeYear.year_label.desc()).all()
     return [
         {
@@ -6625,6 +6687,7 @@ def committees_join_by_code(
     committee = db.get(Committee, committee_id)
     if committee is None:
         raise HTTPException(status_code=404, detail="Committee not found")
+    _reject_if_linked(committee)
 
     idem = db.query(CommitteeAdminIdempotency).filter(
         CommitteeAdminIdempotency.committee_id == committee_id,
@@ -6694,9 +6757,7 @@ def committees_me(
     db: Session = Depends(get_db),
 ):
     _require_committee_module()
-    committee = db.get(Committee, committee_id)
-    if committee is None:
-        raise HTTPException(status_code=404, detail="Committee not found")
+    _visible_committee_or_404(db, committee_id, user)
     return _committee_me_payload(db, committee_id, user)
 
 
@@ -6711,6 +6772,10 @@ def committees_members(
     if committee is None:
         raise HTTPException(status_code=404, detail="Committee not found")
     _require_committee_admin(db, committee_id, user)
+    if committee.organization_id is not None:
+        from app.services.committee_bridge import sync_members
+
+        sync_members(db, committee)
     rows = db.query(CommitteeMembership).filter(
         CommitteeMembership.committee_id == committee_id,
         CommitteeMembership.is_active.is_(True),
@@ -6746,6 +6811,7 @@ def committees_invite_codes(
     committee = db.get(Committee, committee_id)
     if committee is None:
         raise HTTPException(status_code=404, detail="Committee not found")
+    _reject_if_linked(committee)
     admin = _require_committee_admin(db, committee_id, user)
 
     idem = db.query(CommitteeAdminIdempotency).filter(
@@ -6807,6 +6873,7 @@ def committees_set_member_role(
     committee = db.get(Committee, committee_id)
     if committee is None:
         raise HTTPException(status_code=404, detail="Committee not found")
+    _reject_if_linked(committee)
     admin = _require_committee_admin(db, committee_id, user)
 
     idem = db.query(CommitteeAdminIdempotency).filter(
@@ -6863,6 +6930,7 @@ def committees_revoke_member(
     committee = db.get(Committee, committee_id)
     if committee is None:
         raise HTTPException(status_code=404, detail="Committee not found")
+    _reject_if_linked(committee)
     admin = _require_committee_admin(db, committee_id, user)
 
     idem = db.query(CommitteeAdminIdempotency).filter(
@@ -7716,7 +7784,7 @@ def committee_forum_create_post(
     _require_committee_module()
     idem_key = _require_idempotency(idempotency_key)
     membership = _require_committee_member(db, committee_id, user)
-    perms = _committee_permissions(db, committee_id, membership.role)
+    perms = _membership_permissions(db, membership)
     if not perms.get("can_post_forum", False):
         raise HTTPException(status_code=403, detail={"reason": "forbidden"})
     _forum_year_or_404(db, committee_id, payload.yearId)
@@ -7943,7 +8011,11 @@ def glossary_public_committees(db: Session = Depends(get_db)):
         .order_by(Committee.name.asc())
         .all()
     )
-    return [{"id": row.id, "name": row.name, "slug": row.slug} for row in rows]
+    from app.services.committee_bridge import can_see_committee
+
+    return [
+        {"id": row.id, "name": row.name, "slug": row.slug} for row in rows if can_see_committee(db, row, None)
+    ]
 
 
 @app.get("/glossary/committees/{committee_id}/settings")
@@ -8212,6 +8284,29 @@ def _public_app_base_url() -> str:
     ).rstrip("/")
 
 
+def _public_site_base_url() -> str:
+    """Adresse du site qui héberge le Forum (tore_site), distincte de l'app."""
+    return (os.getenv("TORE_SITE_URL") or "https://tore-site.onrender.com").strip().rstrip("/")
+
+
+def _forum_event_url(event: Event) -> Optional[str]:
+    if (event.visibility or "PRIVATE").upper() != "PUBLIC" or (event.publication_status or "DRAFT").upper() != "PUBLISHED":
+        return None
+    from app.routers.forum_events import _event_slug
+
+    return f"{_public_site_base_url()}/forum/events/{_event_slug(event)}"
+
+
+def _forum_structure_url(db: Session, org: Organization) -> Optional[str]:
+    """Page publique si elle est publiée, sinon espace membre (protégé)."""
+    if not org.slug:
+        return None
+    from app.services.structure_lifecycle import structure_is_published
+
+    base = f"{_public_site_base_url()}/forum/structures/{org.slug}"
+    return base if structure_is_published(db, org) else f"{base}/dashboard"
+
+
 def _app_event_share_payload(event: Event, public_base_url: str | None = None, include_staff: bool = False) -> dict:
     public_base_url = (public_base_url or _public_app_base_url()).rstrip("/")
     event_code = event.event_code
@@ -8456,11 +8551,23 @@ def _require_event_host_write_perms(db: Session, event: Event, user: AppUser) ->
         return
     if host_type == "orga":
         org_id = int(host_id or "0")
+        if _has_structure_capability(db, org_id, user, "event.manage"):
+            return
         membership = _membership_for(db, org_id=org_id, user_id=user.id)
         if membership is None or (membership.role or "").upper() not in {"OWNER", "PRESIDENT", "MANAGER", "BUREAU", "TRESORIER"}:
             raise HTTPException(status_code=403, detail={"reason": "forbidden_host_orga"})
         return
     raise HTTPException(status_code=400, detail={"reason": "invalid_host_type"})
+
+
+def _has_structure_capability(db: Session, org_id: int, user: AppUser, capability: str) -> bool:
+    from app.services.structure_rbac import require_capability
+
+    try:
+        require_capability(db, org_id, user, capability)
+    except HTTPException:
+        return False
+    return True
 
 
 @app.post("/events", response_model=CreateEventOut)
@@ -8488,16 +8595,18 @@ def create_event(
     if host_type not in {"user", "orga"}:
         raise HTTPException(status_code=400, detail={"reason": "invalid_host_type"})
     host_id = (payload.host_id or user.id).strip()
+    host_display_name = user.display_name
+    default_city = None
     if host_type == "user":
         host_id = user.id
     else:
-        org_id = int(host_id or "0")
-        membership = db.query(OrganizationMembership).filter(
-            OrganizationMembership.organization_id == org_id,
-            OrganizationMembership.user_id == user.id,
-        ).first()
-        if membership is None or (membership.role or "").upper() not in {"OWNER", "MANAGER"}:
+        # Mêmes droits que la création depuis le Forum.
+        org_id = int(host_id) if host_id.isdigit() else 0
+        org = db.get(Organization, org_id)
+        if org is None or not _has_structure_capability(db, org_id, user, "event.create"):
             raise HTTPException(status_code=403, detail={"reason": "forbidden_host_orga"})
+        host_display_name = org.name
+        default_city = org.city
 
     visibility = (payload.visibility or "PRIVATE").upper()
     if visibility not in {"PUBLIC", "PRIVATE"}:
@@ -8526,7 +8635,7 @@ def create_event(
         last_updated_at=now,
         host_type=host_type,
         host_id=host_id,
-        host_display_name=user.display_name,
+        host_display_name=host_display_name,
         visibility=visibility,
         publication_status="DRAFT",
         public_description=payload.public_description,
@@ -8539,7 +8648,7 @@ def create_event(
         entry_price_cents=payload.entry_price_cents,
         currency=payload.currency.upper(),
         address=payload.address or (payload.venue.address if payload.venue else None),
-        city=payload.city,
+        city=payload.city or default_city,
         lat=payload.lat if payload.lat is not None else (payload.venue.lat if payload.venue else None),
         lng=payload.lng if payload.lng is not None else (payload.venue.lng if payload.venue else None),
     )
@@ -8629,7 +8738,14 @@ def publish_event(
     event = db.get(Event, event_id)
     if event is None:
         raise HTTPException(status_code=404, detail="Event not found")
-    _require_event_host_write_perms(db, event, user)
+    host_id = (event.host_id or "").strip()
+    # Un rôle autorisé à publier sur le Forum l'est aussi dans l'app.
+    if not (
+        (event.host_type or "").lower() == "orga"
+        and host_id.isdigit()
+        and _has_structure_capability(db, int(host_id), user, "event.publish")
+    ):
+        _require_event_host_write_perms(db, event, user)
     event.publication_status = "PUBLISHED"
     event.last_updated_at = now_utc()
     response = {"event_id": event.id, "publicationStatus": event.publication_status}
@@ -11615,6 +11731,7 @@ class OrgaOut(BaseModel):
     city: Optional[str] = None
     org_type: Optional[str] = None
     website_url: Optional[str] = None
+    logo_url: Optional[str] = None
     instagram_handle: Optional[str] = None
     visibility: str = "PUBLIC"
     join_mode: str = "OPEN_MEMBERSHIP"
@@ -11709,6 +11826,7 @@ class OrgaShareOut(BaseModel):
     qrPayload: Optional[str] = None
     title: str
     description: str
+    forumUrl: Optional[str] = None
 
 
 
@@ -11721,6 +11839,7 @@ def _orga_to_out(row: Organization) -> dict[str, Any]:
         "city": row.city,
         "org_type": row.org_type,
         "website_url": row.website_url,
+        "logo_url": row.logo_url,
         "instagram_handle": row.instagram_handle,
         "visibility": row.visibility,
         "join_mode": (row.join_mode or "OPEN_MEMBERSHIP").upper(),
@@ -11764,11 +11883,18 @@ _ORGA_ROLE_RANK = {
     "FOLLOWER": 0,
     "ALUMNI": 1,
     "MEMBER": 1,
+    "ANCIEN": 0,
     "STAFF": 2,
+    "COMMUNICATION": 2,
+    "ARCHIVIST": 2,
     "TRESORIER": 3,
+    "TREASURER": 3,
+    "SECRETARY": 3,
     "BUREAU": 3,
+    "VICE_PRESIDENT": 4,
     "PRESIDENT": 4,
     "MANAGER": 4,
+    "ADMIN": 4,
     "OWNER": 5,
 }
 _ORGA_INVITE_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -12067,7 +12193,7 @@ def update_orga(
     if payload.instagram is not None:
         org.instagram_handle = payload.instagram.strip() or None
     if payload.logoUrl is not None:
-        org.website_url = payload.logoUrl.strip() or None
+        org.logo_url = payload.logoUrl.strip() or None
     if payload.visibility is not None:
         org.visibility = payload.visibility.upper()
     if payload.join_mode is not None:
@@ -12739,7 +12865,7 @@ def get_orga_share(
         membership = _membership_for(db, org_id=org_id, user_id=user.id)
         if membership is None:
             raise HTTPException(status_code=403, detail={"reason": "forbidden"})
-    return _orga_share_payload(org)
+    return {**_orga_share_payload(org), "forumUrl": _forum_structure_url(db, org)}
 
 
 @app.get("/orgas/{org_id}/invite", response_model=OrgaInviteOut)
@@ -13093,7 +13219,8 @@ def list_orga_posts(org_id: int, user: AppUser = Depends(get_current_user), db: 
         if not user or not _membership_for(db, org_id=org_id, user_id=user.id):
             raise HTTPException(403, "Forbidden")
     rows = db.query(OrgaPost).filter(OrgaPost.organization_id == org_id, OrgaPost.deleted_at.is_(None)).order_by(OrgaPost.pinned.desc(), OrgaPost.created_at.desc()).all()
-    return {"items": [{"id": r.id, "organization_id": r.organization_id, "author_user_id": r.author_user_id, "text": r.text, "image_url": r.image_url, "pinned": bool(r.pinned), "created_at": _serialize_dt(r.created_at)} for r in rows]}
+    names = dict(db.query(AppUser.id, AppUser.display_name).filter(AppUser.id.in_({r.author_user_id for r in rows})).all()) if rows else {}
+    return {"items": [{"id": r.id, "organization_id": r.organization_id, "author_user_id": r.author_user_id, "author_name": names.get(r.author_user_id) or "Membre TORÈ", "text": r.text, "image_url": r.image_url, "pinned": bool(r.pinned), "created_at": _serialize_dt(r.created_at)} for r in rows]}
 
 
 @app.post("/orgas/{org_id}/posts")

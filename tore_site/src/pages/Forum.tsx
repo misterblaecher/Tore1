@@ -6,6 +6,7 @@ import { apiFetch, ApiError } from "@/lib/api";
 import { getToken } from "@/lib/auth";
 import "@/styles/forum.css";
 import "@/styles/forum-directory.css";
+import { parseApiDate } from "@/lib/api-date";
 
 type PublicEvent = {
   id: number;
@@ -69,7 +70,7 @@ function formatEventDate(value: string) {
     month: "short",
     hour: "2-digit",
     minute: "2-digit",
-  }).format(new Date(value));
+  }).format(parseApiDate(value));
 }
 
 function visualStyle(structure: Structure): CSSProperties {

@@ -9,6 +9,8 @@ import { StructureClaimAction } from "@/components/forum/StructureClaimAction";
 import { ReportButton } from "@/components/StructureReports";
 import "@/styles/forum.css";
 import "@/styles/structure-branding.css";
+import { parseApiDate } from "@/lib/api-date";
+import { appStructureUrl, forumEventPath } from "@/lib/app-links";
 
 type EventItem = { id: number; name: string; startsAt?: string | null; endsAt?: string | null; venue?: string | null; city?: string | null; description?: string | null };
 type PublicPage = { id: number; title: string; slug: string; category: string; content?: string; publishedAt?: string | null };
@@ -27,7 +29,7 @@ type PublicPayload = {
 
 function formatDate(value?: string | null) {
   if (!value) return "Date à confirmer";
-  return new Intl.DateTimeFormat("fr-BE", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
+  return new Intl.DateTimeFormat("fr-BE", { dateStyle: "medium", timeStyle: "short" }).format(parseApiDate(value));
 }
 
 function safeHttpUrl(value?: string | null) {
@@ -36,11 +38,6 @@ function safeHttpUrl(value?: string | null) {
     const url = new URL(value);
     return url.protocol === "http:" || url.protocol === "https:" ? url.toString() : null;
   } catch { return null; }
-}
-
-function eventPath(event: EventItem) {
-  const slug = event.name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-  return `/forum/events/${slug}-${event.id}`;
 }
 
 export default function ForumPublicPage() {
@@ -108,13 +105,13 @@ function PublicStructure({ slug }: { slug: string }) {
             <div className="forum-public-logo" style={{ backgroundImage: structure.logoUrl ? `url(${structure.logoUrl})` : undefined }}>{!structure.logoUrl ? structure.name.slice(0, 1).toUpperCase() : null}</div>
             <div><span className="forum-eyebrow">Page officielle TORÈ · {structure.type}</span><h1>{structure.name}</h1><p>{structure.description || "Structure officielle de la communauté TORÈ."}</p>{structure.city ? <span className="forum-location"><MapPin size={14} /> {structure.city}{structure.address ? ` · ${structure.address}` : ""}</span> : null}</div>
           </div>
-          <div className="forum-public-hero__actions"><Link className="forum-button forum-button--primary" style={{ background: branding.primary, borderColor: branding.primary, color: branding.primaryText }} to={`/forum/structures/${structure.slug}/dashboard`}>Espace membre <ArrowRight size={16} /></Link><StructureClaimAction structureId={structure.id} structureName={structure.name} /><ReportButton slug={structure.slug} targetType="STRUCTURE" targetId={structure.id} /></div>
+          <div className="forum-public-hero__actions"><Link className="forum-button forum-button--primary" style={{ background: branding.primary, borderColor: branding.primary, color: branding.primaryText }} to={`/forum/structures/${structure.slug}/dashboard`}>Espace membre <ArrowRight size={16} /></Link>{structure.id ? <a className="forum-button forum-button--ghost" href={appStructureUrl(structure.id)}>Ouvrir dans l’app <ExternalLink size={15} /></a> : null}<StructureClaimAction structureId={structure.id} structureName={structure.name} /><ReportButton slug={structure.slug} targetType="STRUCTURE" targetId={structure.id} /></div>
         </section>
 
         <div className="forum-public-stats"><div><strong>{stats?.operational.publicEvents ?? "Privé"}</strong><span>events publics</span></div><div><strong>{stats?.operational.members ?? "Privé"}</strong><span>membres visibles selon réglages</span></div><div><strong>{stats?.operational.publicAlbums ?? "Privé"}</strong><span>albums publiés</span></div></div>
 
         <section className="forum-public-grid">
-          <div className="forum-card"><div className="forum-section-title"><div><span className="forum-eyebrow">Agenda</span><h2>Prochains événements</h2></div><CalendarDays size={20} /></div><div className="forum-list">{data.visibility.events === "PUBLIC" && events.length ? events.map((event) => <Link className="forum-row" key={event.id} to={eventPath(event)}><div><strong>{event.name}</strong><p>{formatDate(event.startsAt)}{event.venue || event.city ? ` · ${event.venue || event.city}` : ""}</p>{event.description ? <small>{event.description}</small> : null}</div><ArrowRight size={16} /></Link>) : <div className="forum-empty">Aucun événement public annoncé.</div>}</div></div>
+          <div className="forum-card"><div className="forum-section-title"><div><span className="forum-eyebrow">Agenda</span><h2>Prochains événements</h2></div><CalendarDays size={20} /></div><div className="forum-list">{data.visibility.events === "PUBLIC" && events.length ? events.map((event) => <Link className="forum-row" key={event.id} to={forumEventPath(event)}><div><strong>{event.name}</strong><p>{formatDate(event.startsAt)}{event.venue || event.city ? ` · ${event.venue || event.city}` : ""}</p>{event.description ? <small>{event.description}</small> : null}</div><ArrowRight size={16} /></Link>) : <div className="forum-empty">Aucun événement public annoncé.</div>}</div></div>
           <div className="forum-card"><div className="forum-section-title"><div><span className="forum-eyebrow">Contact</span><h2>Liens utiles</h2></div><ExternalLink size={20} /></div><div className="forum-public-links">{websiteUrl ? <a href={websiteUrl} target="_blank" rel="noreferrer">Site web <ExternalLink size={14} /></a> : null}{structure.instagramHandle ? <a href={`https://instagram.com/${structure.instagramHandle.replace(/^@/, "")}`} target="_blank" rel="noreferrer">Instagram <ExternalLink size={14} /></a> : null}{structure.contactEmail ? <a href={`mailto:${structure.contactEmail}`}>Email <ExternalLink size={14} /></a> : null}{structure.contactPhone ? <a href={`tel:${structure.contactPhone}`}>Téléphone <ExternalLink size={14} /></a> : null}{!websiteUrl && !structure.instagramHandle && !structure.contactEmail && !structure.contactPhone ? <span className="forum-muted">Cette structure n’a pas encore renseigné de lien public.</span> : null}</div></div>
         </section>
 

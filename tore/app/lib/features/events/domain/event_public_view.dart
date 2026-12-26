@@ -33,6 +33,7 @@ class EventPublicView {
     this.lat,
     this.lng,
     this.mapUrl,
+    this.forumUrl,
   });
 
   final int id;
@@ -66,6 +67,9 @@ class EventPublicView {
   final double? lat;
   final double? lng;
   final String? mapUrl;
+
+  /// Page de la soirée sur le Forum, absente tant qu'elle n'est pas publique.
+  final String? forumUrl;
 
   String? get imageUrl => bannerUrl ?? thumbnailUrl;
 
@@ -119,6 +123,7 @@ class EventPublicView {
       lat: (venue['lat'] as num?)?.toDouble(),
       lng: (venue['lng'] as num?)?.toDouble(),
       mapUrl: _httpUrl(venue['mapUrl']),
+      forumUrl: _httpUrl(links['forumUrl']),
     );
   }
 

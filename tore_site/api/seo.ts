@@ -1,5 +1,5 @@
 const SITE_NAME = 'TORÈ';
-const FALLBACK_API_BASE = 'https://tore-backend.onrender.com';
+const FALLBACK_API_BASE = 'https://tore-api.onrender.com';
 type SeoPage = { title?: string; name?: string; description?: string; imageUrl?: string | null; coverUrl?: string | null; indexable?: boolean; slug?: string; redirectTo?: string };
 type SeoList = { items?: { slug: string }[] };
 type ApiError = Error & { status?: number };

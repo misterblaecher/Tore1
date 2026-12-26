@@ -3,7 +3,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tore/api.dart';
 import 'package:tore/core/network/network_state_provider.dart';
+import 'package:tore/core/routing/forum_link.dart';
 import 'package:tore/features/committees/presentation/bapteme_organisation_screen.dart';
+import 'package:tore/features/community/presentation/orga_detail_screen.dart';
+import 'package:tore/features/community/presentation/structure_workspace_screen.dart';
 import 'package:tore/features/glossary/glossary_providers.dart';
 import 'package:tore/features/glossary/glossary_screens.dart';
 import 'package:tore/shared/utils/write_gate.dart';
@@ -99,14 +102,26 @@ class CommitteePublicScreen extends ConsumerWidget {
               const SizedBox(height: 8),
               Text('Année active : ${committee['activeYear'] ?? '-'}'),
               const SizedBox(height: 16),
-              if (!isMember)
+              if (committee['organizationId'] != null) ...[
+                OutlinedButton(
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => OrgaDetailScreen(
+                          orgId:
+                              (committee['organizationId'] as num).toInt()))),
+                  child: Text(isMember
+                      ? 'Voir la structure'
+                      : 'Voir la structure et la rejoindre'),
+                ),
+                const SizedBox(height: 8),
+              ],
+              if (!isMember && committee['organizationId'] == null)
                 FilledButton(
                   onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                       builder: (_) =>
                           CommitteeJoinScreen(committeeId: committeeId))),
                   child: const Text('Rejoindre avec un code'),
                 )
-              else
+              else if (isMember)
                 FilledButton(
                   onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                       builder: (_) =>
@@ -221,6 +236,10 @@ class CommitteeHomeScreen extends ConsumerWidget {
           final role =
               (me['membership']?['role'] ?? '').toString().toUpperCase();
           final canModerateGlossary = ['MOD', 'ADMIN', 'OWNER'].contains(role);
+          // Comité relié : membres, discussions et comptes viennent du Forum.
+          final orgId = (committee['organizationId'] as num?)?.toInt();
+          final slug = committee['structureSlug']?.toString();
+          final linked = orgId != null && slug != null;
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
@@ -228,7 +247,34 @@ class CommitteeHomeScreen extends ConsumerWidget {
                 const _ReadOnlyBanner(label: 'Lecture seule : données enregistrées'),
               Text('Mon rôle : ${committeeRoleLabel(role)}'),
               const SizedBox(height: 8),
-              ListTile(
+              if (linked) ...[
+                ListTile(
+                  title: const Text('Discussions et planning'),
+                  subtitle: const Text('Les mêmes que sur le Forum'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => StructureWorkspaceScreen(
+                          slug: slug,
+                          name: committee['name']?.toString() ?? 'Comité'))),
+                ),
+                ListTile(
+                  title: const Text('Structure et annonces'),
+                  subtitle: const Text('Soirées, membres et annonces'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => OrgaDetailScreen(orgId: orgId))),
+                ),
+                if (perms['can_manage_finances'] == true)
+                  ListTile(
+                    title: const Text('Comptabilité'),
+                    subtitle: const Text('S’ouvre sur le Forum'),
+                    trailing: const Icon(Icons.open_in_new),
+                    onTap: () => openForum(
+                        context, '$forumHomeUrl/structures/$slug/accounting'),
+                  ),
+              ],
+              if (!linked)
+                ListTile(
                 title: const Text('Forum et archives'),
                 subtitle: const Text('Les discussions, année par année'),
                 trailing: const Icon(Icons.chevron_right),
@@ -282,7 +328,8 @@ class CommitteeHomeScreen extends ConsumerWidget {
                     ],
                   ),
                 ),
-              ListTile(
+              if (!linked)
+                ListTile(
                 title: const Text('Vie du comité'),
                 subtitle: const Text('Actualités, calendrier et dépenses'),
                 trailing: const Icon(Icons.chevron_right),
@@ -291,7 +338,8 @@ class CommitteeHomeScreen extends ConsumerWidget {
                         committeeId: committeeId,
                         canManage: ['MOD', 'ADMIN', 'OWNER'].contains(role)))),
               ),
-              ListTile(
+              if (!linked)
+                ListTile(
                 title: const Text('Finances'),
                 subtitle: Text(perms['can_manage_finances'] == true
                     ? 'Voir, exporter et ajouter des écritures'
@@ -312,7 +360,7 @@ class CommitteeHomeScreen extends ConsumerWidget {
                       builder: (_) =>
                           CommitteeBaptemeScreen(committeeId: committeeId))),
                 ),
-              if (perms['can_manage_members'] == true)
+              if (!linked && perms['can_manage_members'] == true)
                 ListTile(
                   title: const Text('Membres'),
                   trailing: const Icon(Icons.chevron_right),

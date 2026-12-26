@@ -5,6 +5,7 @@ import AccountingLedger from "@/components/AccountingLedger";
 import { useStructureResource } from "@/hooks/use-structure-resource";
 import { ApiError, apiDownload } from "@/lib/api";
 import "@/styles/forum.css";
+import { parseApiDate } from "@/lib/api-date";
 
 type AccountingRow = {
   event: { id: number; name: string; startsAt?: string | null; endsAt?: string | null; venue?: string | null };
@@ -22,7 +23,7 @@ type AccountingSummary = {
 };
 
 function money(cents: number) { return `${(cents / 100).toLocaleString("fr-BE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`; }
-function dateLabel(value?: string | null) { return value && !Number.isNaN(Date.parse(value)) ? new Intl.DateTimeFormat("fr-BE", { dateStyle: "medium" }).format(new Date(value)) : "Date à confirmer"; }
+function dateLabel(value?: string | null) { return value && !Number.isNaN(Date.parse(value)) ? new Intl.DateTimeFormat("fr-BE", { dateStyle: "medium" }).format(parseApiDate(value)) : "Date à confirmer"; }
 function csvCell(value: string | number) { const text = String(value ?? ""); return `"${text.replace(/"/g, '""')}"`; }
 
 export default function ForumAccountingPage() {

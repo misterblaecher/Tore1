@@ -22,6 +22,27 @@ toutes les 30 secondes lorsqu'elles sont ouvertes. La page du forum recharge
 aussi les données au retour sur l'onglet. Hors connexion, le cache mobile peut
 encore montrer la dernière version connue.
 
+Une soirée créée dans l'app avec une structure comme hôte apparaît dans le
+gestionnaire de cette structure sur le Forum, et inversement. Une soirée
+publique sans structure apparaît dans « Prochaines soirées » (`/forum`).
+Les heures sont stockées en UTC partout ; l'API les renvoie parfois sans
+suffixe, à lire avec `parseApiDate` (présent côté Flutter et côté site).
+
+Fonctions communes (une seule donnée, mêmes droits) : compte et profil,
+structures, membres et rôles, soirées et staff, annonces (`/orgas/{id}/posts`),
+discussions, planning, avantages, signalements et coûts de soirée.
+
+Module Comités de l'app : chaque structure de type comité, cercle ou ordre y
+apparaît (`committees.organization_id`, `services/committee_bridge.py`). Nom,
+membres et rôles viennent de la structure ; baptême et glossaire restent dans
+l'app. Changer un rôle, d'un côté ou de l'autre, annule les droits attribués
+avec l'ancien.
+
+Liens croisés : l'API renvoie `forumUrl` (soirée et partage de structure), à
+partir de `TORE_SITE_URL`. Le Forum ouvre `VITE_APP_URL/#/event/{id}` et
+`/#/orga/{id}`. Les sites statiques publient un `404.html` pour que les liens
+directs fonctionnent même sans règle de réécriture chez l'hébergeur.
+
 Pour un environnement distant, définir `VITE_API_BASE_URL` et
 `TORE_API_BASE_URL` vers la même API HTTPS. Ces modifications locales ne
 déploient ni le forum public ni une nouvelle version mobile.

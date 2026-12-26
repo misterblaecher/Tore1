@@ -156,8 +156,8 @@ String orgaTypeLabel(String? raw) => switch ((raw ?? '').toLowerCase()) {
       'comite' || 'committee' => 'Comité',
       'bar' => 'Bar',
       'asso' || 'association' => 'Asso',
-      'ordre' => 'Ordre',
-      'cercle' => 'Cercle',
+      'ordre' || 'order' => 'Ordre',
+      'cercle' || 'circle' => 'Cercle',
       _ => 'Structure',
     };
 
@@ -170,13 +170,27 @@ String orgaRoleLabel(Object? raw) => switch ('${raw ?? ''}'.toUpperCase()) {
       'OWNER' => 'Responsable',
       'PRESIDENT' => 'Président',
       'MANAGER' => 'Gérant',
-      'TRESORIER' => 'Trésorier',
+      'TRESORIER' || 'TREASURER' => 'Trésorier',
+      'VICE_PRESIDENT' => 'Vice-président',
+      'SECRETARY' => 'Secrétaire',
+      'COMMUNICATION' => 'Communication',
+      'ARCHIVIST' => 'Archiviste',
+      'ALUMNI' || 'ANCIEN' => 'Ancien',
       'HELPER' => 'Bénévole',
       'ENTRY' => 'Entrées',
       'BAR' => 'Bar',
       'BARTENDER' => 'Barman',
       final other => other.isEmpty ? 'Membre' : other,
     };
+
+/// Rôles qui gèrent la structure, dans l'app comme sur le Forum.
+bool canManageStructure(String? role) => const {
+      'OWNER',
+      'PRESIDENT',
+      'VICE_PRESIDENT',
+      'ADMIN',
+      'MANAGER',
+    }.contains((role ?? '').toUpperCase());
 
 String orgaStatusLabel(Object? raw) => switch ('${raw ?? ''}'.toUpperCase()) {
       'ACTIVE' => 'Actif',

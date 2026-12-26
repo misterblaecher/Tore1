@@ -3,6 +3,7 @@ import { Ban, Check, Clock3, Copy, Mail, QrCode, RefreshCw, Users } from "lucide
 import { useParams } from "react-router-dom";
 import { apiFetch, ApiError } from "@/lib/api";
 import "@/styles/forum.css";
+import { parseApiDate } from "@/lib/api-date";
 
 
 type Member = {
@@ -47,7 +48,7 @@ const STATUS_LABELS: Record<InvitationStatus, string> = {
 
 function dateLabel(value?: string | null) {
   if (!value) return "—";
-  return new Intl.DateTimeFormat("fr-BE", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
+  return new Intl.DateTimeFormat("fr-BE", { dateStyle: "medium", timeStyle: "short" }).format(parseApiDate(value));
 }
 
 function actionHeaders() {

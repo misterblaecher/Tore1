@@ -36,6 +36,35 @@ class ProductApi {
       '${_dio.options.baseUrl}/calendar/events/$eventId.ics'
       '${reminderMinutes == null ? '' : '?reminder=$reminderMinutes'}';
 
+  // Espace de la structure, commun avec le Forum
+  String _structure(String slug) =>
+      '/forum/structures/${Uri.encodeComponent(slug)}';
+
+  Future<Json> structureDiscussions(String slug) async =>
+      _map(await _dio.get('${_structure(slug)}/discussions'));
+
+  Future<void> sendStructureMessage(
+    String slug, {
+    required String title,
+    required String body,
+    required String idempotencyKey,
+    int? channelId,
+    int? parentId,
+  }) =>
+      _dio.post(
+        '${_structure(slug)}/discussions',
+        data: {
+          'title': title,
+          'body': body,
+          if (channelId != null) 'channel_id': channelId,
+          if (parentId != null) 'parent_id': parentId,
+        },
+        options: Options(headers: {'Idempotency-Key': idempotencyKey}),
+      );
+
+  Future<List<Json>> structurePlanning(String slug) async =>
+      jsonList(_map(await _dio.get('${_structure(slug)}/planning'))['items']);
+
   // Récompenses
   Future<Json> rewards() async => _map(await _dio.get('/me/rewards'));
 
