@@ -9,6 +9,9 @@ import 'package:tore/features/events/presentation/create_event_wizard_screen.dar
 import 'package:tore/features/qr/presentation/code_entry_sheet.dart';
 import 'package:tore/state.dart';
 
+import '../../../shared/utils/date_labels.dart';
+import '../../../theme/da.dart';
+import '../../../ui/da/da_widgets.dart';
 import 'orga_detail_screen.dart';
 
 class CommunityScreen extends ConsumerStatefulWidget {
@@ -134,7 +137,7 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen>
       }
     } catch (_) {
       if (mounted && (_items.isEmpty || fromRetry)) {
-        setState(() => _error = 'Mode lecture (cache)');
+        setState(() => _error = 'Impossible de charger les structures.');
       }
     } finally {
       if (mounted) {
@@ -176,7 +179,7 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen>
         onPressed: () => Navigator.of(context).push(
             MaterialPageRoute(builder: (_) => const CreateEventWizardScreen())),
         icon: const Icon(Icons.add),
-        label: const Text('+ Créer'),
+        label: const Text('Créer'),
       ),
       appBar: AppBar(
         title: const Text('Communauté'),
@@ -189,7 +192,7 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen>
         ],
         bottom: TabBar(
             controller: _tabs,
-            tabs: const [Tab(text: 'Explorer'), Tab(text: 'Mes Orgas')]),
+            tabs: const [Tab(text: 'Explorer'), Tab(text: 'Mes structures')]),
       ),
       body: TabBarView(
         controller: _tabs,
@@ -201,7 +204,7 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen>
                 controller: _search,
                 onChanged: _onSearchChanged,
                 decoration: InputDecoration(
-                  hintText: 'Rechercher une orga',
+                  hintText: 'Rechercher un comité, un bar, une asso…',
                   prefixIcon: const Icon(Icons.search),
                   suffixIcon: _search.text.isEmpty
                       ? null
@@ -261,16 +264,16 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen>
                   padding: const EdgeInsets.all(8),
                   color: Colors.amber.withValues(alpha: 0.2),
                   child: Text(
-                      'CACHE • ${_lastSyncAt != null ? _lastSyncAt!.toLocal().toString().substring(0, 16) : ''}'),
+                      'Liste enregistrée${_lastSyncAt != null ? ' · ${dayTimeLabel(_lastSyncAt!.toLocal())}' : ''}'),
                 ),
               if (_error != null)
                 ListTile(
                   title: Text(_error!),
-                  subtitle: const Text('Mode lecture (cache)'),
+                  subtitle: const Text('Vérifie ta connexion.'),
                   trailing: TextButton(
                       onPressed: () =>
                           _loadExplorer(reset: true, fromRetry: true),
-                      child: const Text('Retry')),
+                      child: const Text('Réessayer')),
                 ),
               FilledButton.icon(
                 onPressed: () async {
@@ -279,12 +282,12 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen>
                   await api.joinOrgaByCode(code: code, idempotencyKey: _idem());
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Orga rejointe')));
+                        const SnackBar(content: Text('Structure rejointe')));
                     _tabs.animateTo(1);
                   }
                 },
                 icon: const Icon(Icons.group_add_outlined),
-                label: const Text('Join by code'),
+                label: const Text('Rejoindre avec ce code'),
               ),
               const SizedBox(height: 6),
               TextField(
@@ -306,32 +309,55 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen>
                       });
                       _loadExplorer(reset: true);
                     },
-                    child: const Text('Reset filtres'),
+                    child: const Text('Effacer les filtres'),
                   ),
                 ),
               for (final item in _items)
-                Card(
-                  child: ListTile(
-                    title: Text(item.name),
-                    subtitle: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(item.city ?? '-'),
-                          Wrap(spacing: 6, children: [
-                            Chip(label: Text(item.type ?? '-')),
-                            Chip(label: Text(item.joinMode)),
-                          ]),
-                          Text(
-                              '${item.followersCount} suivent ${_ago(item.lastActiveAt)}'
-                                  .trim()),
-                        ]),
-                    trailing: FilledButton(
-                      onPressed: null,
-                      child: Text(orgaPrimaryCtaLabel(
-                          joinMode: parseOrgaJoinMode(item.joinMode))),
-                    ),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: DaCard(
+                    padding: const EdgeInsets.all(14),
                     onTap: () => Navigator.of(context).push(MaterialPageRoute(
                         builder: (_) => OrgaDetailScreen(orgId: item.id))),
+                    child: Row(
+                      children: [
+                        DaAvatar(name: item.name, size: 48),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(item.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: DaText.cardTitle
+                                      .copyWith(fontSize: 18)),
+                              const SizedBox(height: 2),
+                              Text(
+                                  [
+                                    orgaTypeLabel(item.type),
+                                    if ((item.city ?? '').isNotEmpty) item.city,
+                                  ].join(' · '),
+                                  style: DaText.meta),
+                              const SizedBox(height: 2),
+                              Text(
+                                  [
+                                    '${item.followersCount} abonné${item.followersCount > 1 ? 's' : ''}',
+                                    if (item.lastActiveAt != null)
+                                      _ago(item.lastActiveAt),
+                                  ].join(' · '),
+                                  style: DaText.small),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        DaTag(
+                          label: orgaPrimaryCtaLabel(
+                              joinMode: parseOrgaJoinMode(item.joinMode)),
+                          color: DaColors.gold,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               if (_nextCursor != null)
@@ -352,13 +378,37 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen>
               return ListView(
                 padding: const EdgeInsets.all(12),
                 children: [
+                  if (snap.connectionState != ConnectionState.done)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 80),
+                      child: Center(child: CircularProgressIndicator()),
+                    )
+                  else if (snap.hasError)
+                    const DaEmptyState(
+                      icon: Icons.wifi_off_outlined,
+                      title: 'Impossible de charger tes structures.',
+                      message: 'Vérifie ta connexion et ton compte.',
+                    )
+                  else if (items.isEmpty)
+                    DaEmptyState(
+                      icon: Icons.groups_outlined,
+                      title: 'Aucune structure pour l’instant.',
+                      message:
+                          'Suis ou rejoins un comité, un bar ou une asso pour '
+                          'les retrouver ici.',
+                      action: DaButton.outlineGold(
+                        label: 'Explorer',
+                        icon: Icons.search,
+                        onPressed: () => _tabs.animateTo(0),
+                      ),
+                    ),
                   for (final item in items)
                     Card(
                       child: ListTile(
                         title:
-                            Text((item['orga']?['name'] ?? 'Orga').toString()),
+                            Text((item['orga']?['name'] ?? 'Structure').toString()),
                         subtitle: Text(
-                            'Rôle: ${item['role']} • Status: ${item['status']}'),
+                            '${orgaRoleLabel(item['role'])} · ${orgaStatusLabel(item['status'])}'),
                         onTap: () {
                           final orgId =
                               ((item['orga']?['id'] as num?) ?? 0).toInt();

@@ -239,6 +239,141 @@ def create_order(
     return order
 
 
+def refund_paid_order(db: Session, order: Order) -> int:
+    """Rend les crédits d'une commande annulée (transaction inverse, une seule fois)."""
+    if order.payment_status != "PAID" or order.pay_mode != "PAY_WITH_TICKETS" or not order.user_id:
+        return 0
+    amount = int(order.total_tickets or 0)
+    if amount > 0:
+        apply_wallet_tx(
+            db,
+            user_id=order.user_id,
+            amount_tickets=amount,
+            kind="REFUND",
+            ref_type="ORDER",
+            ref_id=str(order.id),
+            idempotency_key=f"order-refund:{order.id}",
+            created_by_user_id=None,
+        )
+    order.payment_status = "REFUNDED"
+    return amount
+
+
+def change_order_item(
+    db: Session,
+    *,
+    order_id: int,
+    bar_id: int,
+    item_id: int,
+    substitute_menu_item_id: Optional[int],
+    reason: str,
+    idempotency_key: str,
+    actor_user_id: str,
+    actor_role: str,
+) -> dict[str, Any]:
+    """Retire un article en rupture, ou le remplace par un autre du menu."""
+    order = (
+        db.query(Order)
+        .filter(Order.id == order_id)
+        .populate_existing()
+        .with_for_update()
+        .first()
+    )
+    if order is None:
+        raise HTTPException(404, "Order not found")
+    if order.bar_id != bar_id:
+        raise HTTPException(403, detail={"reason": "order_bar_scope_forbidden"})
+    replay = db.query(OrderStatusTransitionIdempotency).filter_by(
+        order_id=order.id, action="item_change", idempotency_key=idempotency_key
+    ).first()
+    if replay is not None:
+        return {**dict(replay.response_json or {}), "idempotent": True}
+    if order.status not in {"NEW", "IN_PROGRESS"}:
+        raise HTTPException(409, detail={"code": "ORDER_STATE_CONFLICT", "current_status": _status_alias(order.status)})
+    if order.event_id is not None:
+        ensure_event_action_allowed(db, order.event_id, "orders_enabled", write=True)
+
+    item = next((row for row in order.items if row.id == item_id), None)
+    if item is None:
+        raise HTTPException(404, detail={"reason": "order_item_not_found"})
+    previous_name = item.name_snapshot
+    paid = order.payment_status == "PAID" and order.pay_mode == "PAY_WITH_TICKETS"
+
+    if substitute_menu_item_id is None:
+        if len(order.items) == 1:
+            raise HTTPException(409, detail={"reason": "last_item", "message": "Cancel the order instead"})
+        order.items.remove(item)
+        db.delete(item)
+        new_name = None
+    else:
+        product = db.get(MenuItem, substitute_menu_item_id)
+        if product is None or product.bar_id != bar_id or not product.is_active or not product.is_available:
+            raise HTTPException(409, detail={"reason": "substitute_unavailable"})
+        price = int(product.price_cents or 0)
+        if paid and price * item.qty > item.line_total_cents:
+            raise HTTPException(409, detail={"reason": "substitute_more_expensive"})
+        item.menu_item_id = product.id
+        item.variant_id = None
+        item.market_item_id = None
+        item.name_snapshot = new_name = product.name
+        item.price_cents_snapshot = item.unit_price_cents = price
+        item.line_total_cents = price * item.qty
+
+    order.total_cents = sum(int(row.line_total_cents or 0) for row in order.items)
+    refunded = 0
+    if paid:
+        event = db.get(Event, order.event_id) if order.event_id else None
+        ticket_value = max(1, int(event.ticket_value_cents if event else 200))
+        new_total = min(int(order.total_tickets or 0), (order.total_cents + ticket_value - 1) // ticket_value)
+        refunded = int(order.total_tickets or 0) - new_total
+        if refunded > 0:
+            apply_wallet_tx(
+                db,
+                user_id=order.user_id,
+                amount_tickets=refunded,
+                kind="REFUND",
+                ref_type="ORDER",
+                ref_id=str(order.id),
+                idempotency_key=f"order-item-refund:{order.id}:{idempotency_key}",
+                created_by_user_id=None,
+            )
+        order.total_tickets = new_total
+    order.updated_at = now_utc()
+    change = f"{previous_name} → {new_name}" if new_name else f"{previous_name} retiré"
+    order.note = f"{order.note} | {change}" if order.note else change
+    response = {
+        "id": order.id,
+        "totalCents": order.total_cents,
+        "totalTickets": order.total_tickets,
+        "refundedTickets": refunded,
+        "change": change,
+        "idempotent": False,
+    }
+    db.add(OrderStatusTransitionIdempotency(
+        order_id=order.id,
+        action="item_change",
+        idempotency_key=idempotency_key,
+        from_status=order.status,
+        to_status=order.status,
+        response_json=response,
+    ))
+    write_audit_log(
+        db,
+        actor_partner_id=None,
+        actor_user_id=actor_user_id,
+        actor_role=actor_role,
+        action="orders.item_change",
+        entity_type="order",
+        entity_id=str(order.id),
+        event_id=order.event_id,
+        bar_id=order.bar_id,
+        idempotency_key=idempotency_key,
+        payload={"change": change, "reason": reason, "refunded_tickets": refunded},
+    )
+    db.commit()
+    return response
+
+
 def patch_order_status(
     db: Session,
     *,
@@ -274,6 +409,8 @@ def patch_order_status(
     prev = order.status
     order.status = next_status
     order.updated_at = now_utc()
+    if next_status == "CANCELLED":
+        refund_paid_order(db, order)
     if next_status == "SERVED" and (order.payment_status == "PAID" or (order.pay_mode or "") == "PAY_WITH_TICKETS"):
         apply_order_market_impact(db, order=order)
     write_audit_log(
@@ -327,6 +464,8 @@ def transition_order_status_idempotent(
     previous = order.status
     order.status = next_status
     order.updated_at = now_utc()
+    if next_status == "CANCELLED":
+        refund_paid_order(db, order)
     response = {
         "id": order.id,
         "status": response_status(next_status),

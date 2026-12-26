@@ -12,16 +12,19 @@ import '../../community/presentation/orga_detail_screen.dart';
 import '../../discovery/domain/discovery_models.dart';
 import '../../discovery/presentation/discovery_providers.dart';
 import '../../discovery/presentation/discovery_screen.dart';
+import '../../home/domain/home_feed.dart';
+import '../../home/presentation/around_me_section.dart';
+import '../../home/presentation/home_providers.dart';
+import '../../home/presentation/polymarket_section.dart';
 import '../../profile/domain/profile_models.dart';
 import '../../profile/presentation/profile_providers.dart';
 import 'shell_tab_provider.dart';
 
 /// Onglet « Accueil » (maquette UI HOME TORÈ).
 ///
-/// Une seule requête de découverte (toutes les soirées), répartie côté
-/// client entre « Ce soir » et « À venir » : aucune soirée n'apparaît deux
-/// fois. « Autour de moi » ne lance une requête que si l'utilisateur
-/// active la localisation.
+/// Une seule requête de découverte alimente « Ce soir », « Autour de moi » et
+/// la carte. Une requête de proximité n'est lancée que si l'utilisateur active
+/// la localisation.
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
 
@@ -79,6 +82,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget build(BuildContext context) {
     final events = ref.watch(discoveryEventsProvider(_allQuery));
     final session = ref.watch(authSessionProvider);
+    final followed = activeStructures(
+      ref.watch(affiliationsProvider).valueOrNull ?? const [],
+    );
 
     return Scaffold(
       backgroundColor: DaColors.bg,
@@ -88,7 +94,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           if (_nearbyQuery != null) {
             ref.invalidate(discoveryEventsProvider(_nearbyQuery!));
           }
-          if (session.isAuthed) ref.invalidate(affiliationsProvider);
+          ref.invalidate(liveMarketsProvider);
+          if (session.isAuthed) {
+            ref.invalidate(affiliationsProvider);
+            ref.invalidate(creditBalanceProvider);
+          }
           await ref.read(discoveryEventsProvider(_allQuery).future);
         },
         child: ListView(
@@ -151,10 +161,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
             ),
             const SizedBox(height: 22),
-            if (_nearbyQuery != null) ...[
-              _NearbySection(query: _nearbyQuery!),
-              const SizedBox(height: 22),
-            ],
             events.when(
               loading: () => const _HomeLoading(),
               error: (error, _) => Padding(
@@ -171,17 +177,32 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   ),
                 ),
               ),
-              data: (result) => _HomeEvents(
+              data: (result) => _TonightSection(
                 result: result,
                 onSeeTonight: () => _openSoirees(DiscoveryStatus.tonight),
-                onSeeUpcoming: () => _openSoirees(DiscoveryStatus.upcoming),
               ),
             ),
             const SizedBox(height: 26),
+            if (events.valueOrNull case final result?) ...[
+              AroundMeSection(
+                events: result.events,
+                followed: followed,
+                nearbyQuery: _nearbyQuery,
+                locating: _locating,
+                onLocate: _toggleNearby,
+                onSeeAll: () => _openSoirees(DiscoveryStatus.all),
+              ),
+              const SizedBox(height: 26),
+            ],
             if (session.isAuthed)
-              const _FollowedStructures()
+              _FollowedStructures(
+                structures: followed,
+                events: events.valueOrNull?.events ?? const [],
+              )
             else
               const _DiscoverStructuresCard(),
+            const SizedBox(height: 26),
+            const HomePolymarketSection(),
           ],
         ),
       ),
@@ -246,47 +267,21 @@ class _StatusStrip extends ConsumerWidget {
   }
 }
 
-class _HomeEvents extends StatelessWidget {
-  const _HomeEvents({
-    required this.result,
-    required this.onSeeTonight,
-    required this.onSeeUpcoming,
-  });
+class _TonightSection extends StatelessWidget {
+  const _TonightSection({required this.result, required this.onSeeTonight});
 
   final DiscoveryResult result;
   final VoidCallback onSeeTonight;
-  final VoidCallback onSeeUpcoming;
 
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
-    final cutoff = DateTime(now.year, now.month, now.day + 1, 6);
-    final tonight = <DiscoveryEvent>[];
-    final upcoming = <DiscoveryEvent>[];
-    for (final event in result.events) {
-      if (event.endsAt.isBefore(now) && !event.isLive) continue;
-      if (event.isLive || event.startsAt.isBefore(cutoff)) {
-        tonight.add(event);
-      } else {
-        upcoming.add(event);
-      }
-    }
-    tonight.sort((a, b) {
-      if (a.isLive != b.isLive) return a.isLive ? -1 : 1;
-      return a.startsAt.compareTo(b.startsAt);
-    });
-    upcoming.sort((a, b) => a.startsAt.compareTo(b.startsAt));
-
-    if (tonight.isEmpty && upcoming.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(horizontal: 16),
-        child: DaEmptyState(
-          icon: Icons.nightlife_outlined,
-          title: 'Aucune soirée annoncée pour le moment.',
-          message: 'Reviens plus tard ou scanne le QR d’une soirée.',
-        ),
-      );
-    }
+    final tonight =
+        result.events.where((event) => isTonight(event, now)).toList()
+          ..sort((a, b) {
+            if (a.isLive != b.isLive) return a.isLive ? -1 : 1;
+            return a.startsAt.compareTo(b.startsAt);
+          });
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -296,15 +291,32 @@ class _HomeEvents extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
             child: DiscoveryCacheNotice(lastSyncAt: result.lastSyncAt),
           ),
-        if (tonight.isNotEmpty) ...[
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: DaSectionHeader(
-              'CE SOIR',
-              actionLabel: 'Voir tout',
-              onAction: onSeeTonight,
-            ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: DaSectionHeader(
+            'CE SOIR',
+            actionLabel: 'Voir tout',
+            onAction: onSeeTonight,
           ),
+        ),
+        if (tonight.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16),
+            child: DaCard(
+              child: Row(
+                children: [
+                  Icon(Icons.nightlife_outlined,
+                      color: DaColors.redBright, size: 28),
+                  SizedBox(width: 14),
+                  Expanded(
+                    child: Text('Aucune soirée annoncée ce soir.',
+                        style: DaText.body),
+                  ),
+                ],
+              ),
+            ),
+          )
+        else
           SizedBox(
             height: EventPosterCard.height,
             child: ListView.separated(
@@ -312,25 +324,7 @@ class _HomeEvents extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               itemCount: tonight.length,
               separatorBuilder: (_, __) => const SizedBox(width: 12),
-              itemBuilder: (_, index) =>
-                  EventPosterCard(event: tonight[index]),
-            ),
-          ),
-          const SizedBox(height: 26),
-        ],
-        if (upcoming.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                DaSectionHeader(
-                  'À VENIR',
-                  actionLabel: 'Voir tout',
-                  onAction: onSeeUpcoming,
-                ),
-                _TileList(events: upcoming.take(5).toList()),
-              ],
+              itemBuilder: (_, index) => EventPosterCard(event: tonight[index]),
             ),
           ),
       ],
@@ -338,132 +332,30 @@ class _HomeEvents extends StatelessWidget {
   }
 }
 
-/// Liste de lignes compactes dans une seule carte, séparées par un filet.
-class _TileList extends StatelessWidget {
-  const _TileList({required this.events});
+/// « STRUCTURES QUE TU SUIS » : pages actives du compte connecté. La pastille
+/// rouge signale une soirée ce soir ou en cours.
+class _FollowedStructures extends StatelessWidget {
+  const _FollowedStructures({required this.structures, required this.events});
 
+  final List<ProfileStructure> structures;
   final List<DiscoveryEvent> events;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: DaDecor.card(),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        children: [
-          for (var i = 0; i < events.length; i++) ...[
-            if (i > 0) const Divider(height: 1, indent: 12, endIndent: 12),
-            EventCompactTile(event: events[i]),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _NearbySection extends ConsumerWidget {
-  const _NearbySection({required this.query});
-
-  final DiscoveryQuery query;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final nearby = ref.watch(discoveryEventsProvider(query));
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const DaSectionHeader('AUTOUR DE MOI'),
-          nearby.when(
-            loading: () => Container(height: 90, decoration: DaDecor.card()),
-            error: (_, __) => const DaEmptyState(
-              icon: Icons.location_off_outlined,
-              title: 'Soirées proches indisponibles.',
-            ),
-            data: (result) {
-              final items = result.events.toList()
-                ..sort((a, b) => (a.distanceKm ?? 999)
-                    .compareTo(b.distanceKm ?? 999));
-              if (items.isEmpty) {
-                return const DaEmptyState(
-                  icon: Icons.location_searching,
-                  title: 'Aucune soirée dans un rayon de 20 km.',
-                );
-              }
-              return _NearbyList(events: items.take(4).toList());
-            },
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _NearbyList extends StatelessWidget {
-  const _NearbyList({required this.events});
-
-  final List<DiscoveryEvent> events;
-
-  @override
-  Widget build(BuildContext context) {
-    // Lignes sans clé `event-card-*` : la même soirée peut aussi figurer
-    // plus bas dans « Ce soir » / « À venir ».
-    return Container(
-      decoration: DaDecor.card(),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        children: [
-          for (var i = 0; i < events.length; i++) ...[
-            if (i > 0) const Divider(height: 1, indent: 12, endIndent: 12),
-            ListTile(
-              onTap: () => openEventDetail(context, events[i]),
-              title: Text(
-                events[i].name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: DaText.body.copyWith(fontWeight: FontWeight.w700),
-              ),
-              subtitle: Text(
-                [
-                  eventPlaceLabel(events[i]),
-                  if (events[i].distanceKm != null)
-                    '${events[i].distanceKm!.toStringAsFixed(1).replaceAll('.', ',')} km',
-                ].where((v) => v.isNotEmpty).join(' · '),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              trailing: events[i].isLive
-                  ? const DaLiveBadge()
-                  : Text(eventTimeLabel(events[i]).split(' · ').first,
-                      style: DaText.small),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-/// « STRUCTURES QUE TU SUIS » : affiliations du compte connecté.
-class _FollowedStructures extends ConsumerWidget {
-  const _FollowedStructures();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final affiliations = ref.watch(affiliationsProvider);
-    final items = affiliations.valueOrNull ?? const <Affiliation>[];
+    void openCommunity() => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const CommunityScreen()),
+        );
+    final now = DateTime.now();
+    final tonight = events.where((event) => isTonight(event, now)).toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: DaSectionHeader(
-            'MES STRUCTURES',
-            actionLabel: 'Explorer',
-            onAction: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const CommunityScreen()),
-            ),
+            'STRUCTURES QUE TU SUIS',
+            actionLabel: 'Voir tout',
+            onAction: openCommunity,
           ),
         ),
         SizedBox(
@@ -475,20 +367,19 @@ class _FollowedStructures extends ConsumerWidget {
               _StructureBubble(
                 label: 'Découvrir',
                 dashed: true,
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const CommunityScreen()),
-                ),
+                onTap: openCommunity,
               ),
-              for (final item in items)
-                if (item.status.toUpperCase() == 'ACTIVE')
-                  _StructureBubble(
-                    label: item.structure.name,
-                    onTap: item.structure.id > 0
-                        ? () => Navigator.of(context).push(MaterialPageRoute(
-                            builder: (_) =>
-                                OrgaDetailScreen(orgId: item.structure.id)))
-                        : null,
-                  ),
+              for (final structure in structures)
+                _StructureBubble(
+                  label: structure.name,
+                  highlighted:
+                      tonight.any((event) => isHostedBy(event, structure)),
+                  onTap: structure.id > 0
+                      ? () => Navigator.of(context).push(MaterialPageRoute(
+                          builder: (_) =>
+                              OrgaDetailScreen(orgId: structure.id)))
+                      : null,
+                ),
             ],
           ),
         ),
@@ -502,11 +393,13 @@ class _StructureBubble extends StatelessWidget {
     required this.label,
     required this.onTap,
     this.dashed = false,
+    this.highlighted = false,
   });
 
   final String label;
   final VoidCallback? onTap;
   final bool dashed;
+  final bool highlighted;
 
   @override
   Widget build(BuildContext context) {
@@ -530,7 +423,27 @@ class _StructureBubble extends StatelessWidget {
                   child: const Icon(Icons.add, color: DaColors.gold, size: 30),
                 )
               else
-                DaAvatar(name: label, size: 66, ringColor: DaColors.goldDeep),
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    DaAvatar(
+                        name: label, size: 66, ringColor: DaColors.goldDeep),
+                    if (highlighted)
+                      Positioned(
+                        top: 0,
+                        right: 0,
+                        child: Container(
+                          width: 16,
+                          height: 16,
+                          decoration: BoxDecoration(
+                            color: DaColors.red,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: DaColors.bg, width: 2),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               const SizedBox(height: 8),
               Text(
                 label,

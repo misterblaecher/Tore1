@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/app_context/app_context.dart';
@@ -27,6 +28,7 @@ import 'features/operations/presentation/operational_providers.dart';
 import 'features/operations/presentation/operational_route_gate.dart';
 import 'features/qr/presentation/qr_scanner_screen.dart';
 import 'features/qr/qr_router.dart';
+import 'features/settings/display_settings.dart';
 import 'features/system/presentation/update_required_screen.dart';
 import 'theme/da.dart';
 import 'theme/tore_theme.dart';
@@ -37,6 +39,7 @@ class ToreMvpApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final display = ref.watch(displaySettingsProvider);
     final remoteConfig = ref.watch(remoteConfigProvider).asData?.value;
     final buildInfo = BuildInfo.fromEnvironment();
     final blockingConfig = remoteConfig != null &&
@@ -53,7 +56,13 @@ class ToreMvpApp extends ConsumerWidget {
     return MaterialApp(
       title: 'TORÈ',
       debugShowCheckedModeBanner: false,
+      // Calendriers, heures et boutons système en français.
+      locale: const Locale('fr'),
+      supportedLocales: const [Locale('fr')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       theme: ToreTheme.dark(),
+      builder: (context, child) =>
+          DisplaySettingsScope(settings: display, child: child!),
       home: blockingConfig != null ? updateScreen() : const _SessionGate(),
       onGenerateRoute: (settings) {
         if (blockingConfig != null) {

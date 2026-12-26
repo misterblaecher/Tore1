@@ -93,7 +93,7 @@ class _JoinEventContent extends ConsumerWidget {
                 );
             Navigator.of(context).popUntil((route) => route.isFirst);
           },
-          child: const Text('Confirmer join'),
+          child: const Text('Rejoindre la soirée'),
         ),
       ],
     );
@@ -159,7 +159,7 @@ String _joinErrorMessage(Object error) {
     case 'module_off':
       return 'Module OFF pour cet event.';
     case 'event_paused':
-      return 'Event en pause.';
+      return 'Soirée en pause.';
     default:
       return 'Impossible de rejoindre cet event.';
   }

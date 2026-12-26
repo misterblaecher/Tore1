@@ -8,6 +8,8 @@ import '../../../core/auth/providers.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/network/error_mapper.dart';
 import '../../../core/network/network_state_provider.dart';
+import '../../../shared/utils/credits_label.dart';
+import '../../../shared/utils/event_labels.dart';
 import '../../../shared/widgets/require_auth_sheet.dart';
 import '../../../shared/widgets/public_media.dart';
 import '../../../ui/app_design_system.dart';
@@ -16,6 +18,7 @@ import '../data/event_detail_repository.dart';
 import '../domain/event_public_view.dart';
 import 'event_detail_providers.dart';
 import 'event_hub_screen.dart';
+import 'event_interest_card.dart';
 
 class EventDetailScreen extends ConsumerStatefulWidget {
   const EventDetailScreen({super.key, required this.eventId});
@@ -267,7 +270,7 @@ class _EventDetailBody extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
                     Text(
-                        [event.eventType, event.eventState.toUpperCase()]
+                        [eventTypeLabel(event.eventType), event.eventState.toUpperCase()]
                             .whereType<String>()
                             .join(' · '),
                         style: const TextStyle(
@@ -287,7 +290,7 @@ class _EventDetailBody extends StatelessWidget {
           const _InfoBanner(
             icon: Icons.cloud_off_outlined,
             text:
-                'Détail affiché depuis le cache. Le join reste indisponible hors ligne.',
+                'Hors ligne : fiche enregistrée. Reconnecte-toi pour rejoindre.',
           ),
         ],
         const SizedBox(height: AppSpacing.md),
@@ -319,7 +322,9 @@ class _EventDetailBody extends StatelessWidget {
                 label: 'Conditions',
                 value: event.isFree
                     ? 'Entrée gratuite'
-                    : '${(event.entryPriceCents / 100).toStringAsFixed(2)} ${event.currency}',
+                    : event.currency == 'EUR'
+                        ? euroLabel(event.entryPriceCents)
+                        : '${(event.entryPriceCents / 100).toStringAsFixed(2)} ${event.currency}',
               ),
               _DetailRow(
                 icon: Icons.policy_outlined,
@@ -352,6 +357,7 @@ class _EventDetailBody extends StatelessWidget {
         ToreCard(
           child: Text(
             event.description ??
+                event.shortDescription ??
                 'Aucune description publique n’a été renseignée.',
           ),
         ),
@@ -364,8 +370,8 @@ class _EventDetailBody extends StatelessWidget {
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    for (final module in event.modulesOn)
-                      Chip(label: Text(_moduleLabel(module))),
+                    for (final label in event.modulesOn.map(_moduleLabel).toSet())
+                      Chip(label: Text(label)),
                   ],
                 ),
         ),
@@ -390,6 +396,8 @@ class _EventDetailBody extends StatelessWidget {
           icon: Icons.share_outlined,
           onPressed: onShare,
         ),
+        const SizedBox(height: AppSpacing.sm),
+        EventInterestCard(eventId: event.id),
         const SizedBox(height: 8),
         const Text(
           'Le QR est un raccourci contextuel. Tu peux découvrir et rejoindre cette soirée sans scanner.',
@@ -409,19 +417,20 @@ class _EventDetailBody extends StatelessWidget {
   static String _moduleLabel(String module) {
     const labels = {
       'menu': 'Menu',
-      'wallet': 'Credits',
-      'ticker': 'Live',
+      'wallet': 'Crédits',
+      'ticker': 'En direct',
       'entry': 'Entrée',
       'checkin': 'Check-in',
       'battles': 'Battles',
-      'hunt': 'Hunts',
+      'hunt': 'Chasse au trésor',
       'report': 'Infos',
-      'polymarket': 'Rooms',
-      'polymarket_event': 'Rooms',
+      'polymarket': 'Polymarket',
+      'polymarket_event': 'Polymarket',
       'classement': 'Classement',
       'music_vote': 'Musique',
       'broadcast': 'Annonces',
       'map': 'Carte',
+      'safety': 'Sécurité',
     };
     return labels[module] ?? module;
   }

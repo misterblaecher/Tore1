@@ -15,6 +15,9 @@ import '../../wallet/presentation/wallet_screen.dart';
 import '../../hunt/presentation/hunt_screen.dart';
 import '../../battles/presentation/battles_screen.dart';
 import '../../safety/presentation/safety_screen.dart';
+import '../../../shared/utils/date_labels.dart';
+import '../../../theme/da.dart';
+import '../../../ui/da/da_widgets.dart';
 import 'music_vote_screen.dart';
 import 'active_event_context_provider.dart';
 import '../../map_calendar/presentation/event_map_screen.dart';
@@ -65,7 +68,7 @@ class EventHubScreen extends ConsumerWidget {
         title: Text(title),
         actions: [
           IconButton(
-            tooltip: 'Refresh',
+            tooltip: 'Actualiser',
             onPressed: () => ref
                 .read(activeEventContextProvider.notifier)
                 .refresh(force: true),
@@ -78,11 +81,6 @@ class EventHubScreen extends ConsumerWidget {
         children: [
           _Header(state: state, lastUpdatedAt: eventCtx?.lastUpdatedAt),
           const SizedBox(height: 10),
-          if (_stateBanner(state) != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: ServiceLimitedBanner(message: _stateBanner(state)!),
-            ),
           if (globalBlocked)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
@@ -112,37 +110,37 @@ class EventHubScreen extends ConsumerWidget {
       ),
       _module(
         key: 'wallet',
-        title: 'Credits',
+        title: 'Crédits',
         subtitle: 'Solde et historique',
         icon: Icons.account_balance_wallet_outlined,
         builder: (_) => WalletScreen(eventId: eventId),
       ),
       _module(
         key: 'ticker',
-        title: 'Live',
-        subtitle: 'La soirée en direct',
-        icon: Icons.toll_outlined,
+        title: 'En direct',
+        subtitle: 'Commandes, cadeaux et annonces',
+        icon: Icons.show_chart,
         builder: (_) => const TickerScreen(),
       ),
       _module(
         key: 'polymarket_event',
         aliases: const ['polymarket'],
-        title: 'Rooms',
+        title: 'Polymarket',
         subtitle: 'Pronostics de la soirée',
-        icon: Icons.groups_outlined,
-        builder: (_) => const EventPolymarketScreen(),
+        icon: Icons.query_stats,
+        builder: (_) => EventPolymarketScreen(eventId: eventId),
       ),
       _module(
         key: 'classement',
         title: 'Classement',
-        subtitle: 'Top participants',
+        subtitle: 'Le top de la soirée',
         icon: Icons.leaderboard_outlined,
         builder: (_) => EventRankingScreen(eventId: eventId),
       ),
       _module(
           key: 'hunt',
-          title: 'Hunt',
-          subtitle: 'Chasse QR',
+          title: 'Chasse au trésor',
+          subtitle: 'Trouve les QR cachés',
           icon: Icons.map_outlined,
           builder: (_) => HuntScreen(eventId: eventId)),
       _module(
@@ -155,13 +153,13 @@ class EventHubScreen extends ConsumerWidget {
           key: 'music_vote',
           aliases: const ['music', 'vote'],
           title: 'Musique',
-          subtitle: 'Pré-event + live rounds',
+          subtitle: 'Vote pour les morceaux',
           icon: Icons.music_note_outlined,
           builder: (_) => MusicVoteScreen(eventId: eventId)),
       _module(
           key: 'safety',
           title: 'Safe Kit',
-          subtitle: 'Buddy, check-ins et alerte ORGA',
+          subtitle: 'Binôme, nouvelles et alerte organisateur',
           icon: Icons.health_and_safety_outlined,
           builder: (_) => SafetyScreen(eventId: eventId)),
       _module(
@@ -183,9 +181,10 @@ class EventHubScreen extends ConsumerWidget {
         modules.where((module) => module.isEnabled(modulesOn)).toList();
     if (enabled.isEmpty) {
       return const [
-        Padding(
-          padding: EdgeInsets.only(top: 8),
-          child: Text('Aucun module actif pour cet event.'),
+        DaEmptyState(
+          icon: Icons.nightlife_outlined,
+          title: 'Rien d’activé pour cette soirée.',
+          message: 'L’organisateur n’a pas encore ouvert de module.',
         ),
       ];
     }
@@ -194,34 +193,27 @@ class EventHubScreen extends ConsumerWidget {
         .map(
           (module) => Padding(
             padding: const EdgeInsets.only(bottom: 10),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(14),
+            child: DaCard(
+              padding: const EdgeInsets.all(14),
               onTap: () => Navigator.of(context)
                   .push(MaterialPageRoute(builder: module.builder)),
-              child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Row(
-                    children: [
-                      Icon(module.icon),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(module.title,
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.w700)),
-                            const SizedBox(height: 3),
-                            Text(module.subtitle,
-                                style: Theme.of(context).textTheme.bodySmall),
-                          ],
-                        ),
-                      ),
-                      const Icon(Icons.chevron_right),
-                    ],
+              child: Row(
+                children: [
+                  Icon(module.icon, color: DaColors.gold),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(module.title,
+                            style: DaText.cardTitle.copyWith(fontSize: 18)),
+                        const SizedBox(height: 3),
+                        Text(module.subtitle, style: DaText.meta),
+                      ],
+                    ),
                   ),
-                ),
+                  const Icon(Icons.chevron_right, color: DaColors.textMuted),
+                ],
               ),
             ),
           ),
@@ -246,24 +238,6 @@ class EventHubScreen extends ConsumerWidget {
         builder: builder);
   }
 
-  String? _stateBanner(String state) {
-    switch (state.toUpperCase()) {
-      case 'PAUSE':
-      case 'PAUSED':
-        return 'PAUSED — commandes bloquées';
-      case 'MENU_ONLY':
-        return 'Menu only — commandes bloquées';
-      case 'DEGRADED':
-        return 'Réseau instable — actions sensibles bloquées';
-      case 'FROZEN':
-        return 'FROZEN — aucune action';
-      case 'ENDED':
-      case 'CLOSED':
-        return 'ENDED — event terminé';
-      default:
-        return null;
-    }
-  }
 }
 
 class _Header extends StatelessWidget {
@@ -274,20 +248,25 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final label = state == 'RUNNING' || state == 'LIVE' ? 'RUNNING' : state;
-    final blocked = !(state == 'RUNNING' || state == 'LIVE');
+    final running = state == 'RUNNING' || state == 'LIVE';
+    final label = switch (state) {
+      'RUNNING' || 'LIVE' => 'EN COURS',
+      'SCHEDULED' || 'UPCOMING' => 'À VENIR',
+      'PAUSED' => 'EN PAUSE',
+      'MENU_ONLY' => 'MENU EN CONSULTATION',
+      'DEGRADED' => 'RÉSEAU INSTABLE',
+      'READ_ONLY' => 'LECTURE SEULE',
+      'FROZEN' => 'GELÉE',
+      'ENDED' => 'TERMINÉE',
+      _ => state,
+    };
     return Row(
       children: [
-        Chip(
-          label: Text(label),
-          backgroundColor:
-              blocked ? Colors.orange.shade100 : Colors.green.shade100,
-        ),
-        const SizedBox(width: 8),
+        if (running) DaLiveBadge(label: label) else DaTag(label: label),
+        const SizedBox(width: 10),
         if (lastUpdatedAt != null)
-          Text(
-              'Maj ${TimeOfDay.fromDateTime(lastUpdatedAt!.toLocal()).format(context)}',
-              style: Theme.of(context).textTheme.bodySmall),
+          Text('Mis à jour à ${timeLabel(lastUpdatedAt!.toLocal())}',
+              style: DaText.small),
       ],
     );
   }

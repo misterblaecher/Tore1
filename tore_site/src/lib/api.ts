@@ -79,3 +79,11 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
   if (res.status === 204 || res.status === 205) return undefined as T;
   return (await res.json()) as T;
 }
+
+/** Télécharge un fichier protégé (PDF…) avec la session en cours. */
+export async function apiDownload(path: string): Promise<Blob> {
+  let res = await request(path, {}, getToken());
+  if (res.status === 401 && (await refreshWebSession())) res = await request(path, {}, getToken());
+  if (!res.ok) throw new ApiError(`HTTP ${res.status}`, res.status);
+  return res.blob();
+}

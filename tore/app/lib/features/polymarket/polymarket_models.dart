@@ -1,3 +1,5 @@
+import '../../shared/utils/api_date.dart';
+
 class CursorPage<T> {
   final List<T> items;
   final String? nextCursor;
@@ -71,6 +73,29 @@ class MarketDetail extends MarketLite {
   final String? outcome;
   final String? description;
   final String? rules;
+  final int poolYes;
+  final int poolNo;
+  final int participants;
+  final DateTime? closesAt;
+
+  /// Part du OUI (0 à 1) après chaque Pick, du plus ancien au plus récent.
+  final List<double> history;
+  final int payoutYes;
+  final int payoutNo;
+
+  /// Faux quand les Picks avec crédits sont coupés côté serveur.
+  final bool participationEnabled;
+
+  /// Faux tant que le résultat peut encore être contesté.
+  final bool isFinal;
+  final DateTime? disputeUntil;
+  final int disputesCount;
+  final bool canDispute;
+  final bool disputedByMe;
+
+  /// Valeur comptée par TORÈ pour un marché automatique.
+  final int? observedValue;
+  final int? autoThreshold;
 
   const MarketDetail({
     required super.id,
@@ -91,7 +116,32 @@ class MarketDetail extends MarketLite {
     required this.outcome,
     required this.description,
     required this.rules,
+    this.poolYes = 0,
+    this.poolNo = 0,
+    this.participants = 0,
+    this.closesAt,
+    this.history = const [],
+    this.payoutYes = 0,
+    this.payoutNo = 0,
+    this.participationEnabled = true,
+    this.isFinal = true,
+    this.disputeUntil,
+    this.disputesCount = 0,
+    this.canDispute = false,
+    this.disputedByMe = false,
+    this.observedValue,
+    this.autoThreshold,
   });
+
+  bool get isLive => status.toLowerCase() == 'live';
+
+  /// Gain estimé pour une mise, règle du pot commun : les gagnants se
+  /// partagent tout le pot au prorata de leur mise. Change à chaque Pick.
+  int estimatedPayout({required bool yes, required int stake}) {
+    if (stake <= 0) return 0;
+    final side = (yes ? poolYes : poolNo) + stake;
+    return (stake * (poolYes + poolNo + stake) / side).round();
+  }
 
   factory MarketDetail.fromJson(Map<String, dynamic> json) {
     final lite = MarketLite.fromJson(json);
@@ -121,6 +171,26 @@ class MarketDetail extends MarketLite {
           json['outcome']?.toString() ?? json['resolved_outcome']?.toString(),
       description: json['description']?.toString(),
       rules: json['rules']?.toString(),
+      poolYes: (json['poolYes'] as num?)?.toInt() ?? 0,
+      poolNo: (json['poolNo'] as num?)?.toInt() ?? 0,
+      participants: (json['participants'] as num?)?.toInt() ?? 0,
+      closesAt: parseApiDate(json['closesAt']),
+      history: ((json['history'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((point) => (point['yesPct'] as num?)?.toDouble())
+          .whereType<double>()
+          .toList(growable: false),
+      payoutYes: (position['payoutYes'] as num?)?.toInt() ?? 0,
+      payoutNo: (position['payoutNo'] as num?)?.toInt() ?? 0,
+      participationEnabled: json['participationEnabled'] != false,
+      isFinal: json['isFinal'] != false,
+      disputeUntil: parseApiDate(json['disputeUntil']),
+      disputesCount: (json['disputesCount'] as num?)?.toInt() ?? 0,
+      canDispute: json['canDispute'] == true,
+      disputedByMe: json['disputedByMe'] == true,
+      observedValue: ((json['autoRule'] as Map?)?['observed'] as num?)?.toInt(),
+      autoThreshold:
+          ((json['autoRule'] as Map?)?['threshold'] as num?)?.toInt(),
     );
   }
 }
@@ -193,15 +263,14 @@ class TradeRow {
   }
 
   factory TradeRow.fromJson(Map<String, dynamic> json) {
-    final rawTs = json['created_at']?.toString();
     return TradeRow(
-      rawId: json['id']?.toString(),
+      rawId: (json['id'] ?? json['trade_id'])?.toString(),
       marketId: (json['market_id'] as num?)?.toInt(),
       kind: json['kind']?.toString() ?? json['type']?.toString(),
       outcome: json['outcome']?.toString(),
       side: json['side']?.toString() ?? 'yes',
       amount: (json['amount_cents'] as num?)?.toInt() ?? 0,
-      ts: DateTime.tryParse(rawTs ?? '') ?? DateTime.now(),
+      ts: parseApiDate(json['created_at']) ?? DateTime.now(),
       status: json['status']?.toString() ?? 'filled',
     );
   }

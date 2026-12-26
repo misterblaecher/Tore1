@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import '../../shared/cache/cache_providers.dart';
 import '../../state.dart';
 import 'broadcast_repository.dart';
+import '../../shared/utils/date_labels.dart';
 
 final broadcastRepositoryProvider = Provider<BroadcastRepository>((ref) {
   return BroadcastRepository(
@@ -27,7 +28,7 @@ class BroadcastScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(broadcastFeedProvider(eventId));
     return Scaffold(
-      appBar: AppBar(title: const Text('Broadcast')),
+      appBar: AppBar(title: const Text('Annonces')),
       body: async.when(
         data: (data) => RefreshIndicator(
           onRefresh: () => ref.refresh(broadcastFeedProvider(eventId).future),
@@ -39,25 +40,25 @@ class BroadcastScreen extends ConsumerWidget {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Text(
-                      'Offline cache • dernier sync ${data.lastSyncAt?.toLocal().toString() ?? '-'}'),
+                      'Hors ligne · dernières données : ${data.lastSyncAt == null ? '—' : dayTimeLabel(data.lastSyncAt!.toLocal())}'),
                 ),
               ...data.items.map((item) => Card(
                     child: ListTile(
                       title: Text(item.message),
                       subtitle: Text(
-                          '${item.level.toUpperCase()} • ${item.createdAt.toLocal()}'),
+                          '${item.level == 'urgent' ? 'Urgent · ' : ''}${dayTimeLabel(item.createdAt.toLocal())}'),
                     ),
                   )),
               if (data.items.isEmpty)
                 const Padding(
                     padding: EdgeInsets.only(top: 80),
-                    child: Center(child: Text('Aucun broadcast.'))),
+                    child: Center(child: Text('Aucune annonce.'))),
             ],
           ),
         ),
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (_, __) =>
-            const Center(child: Text('Impossible de charger les broadcasts.')),
+            const Center(child: Text('Impossible de charger les annonces.')),
       ),
     );
   }

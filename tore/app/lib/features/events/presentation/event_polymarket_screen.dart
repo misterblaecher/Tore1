@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../navigation/presentation/polymarket_tab_screen.dart';
 
-class EventPolymarketScreen extends ConsumerWidget {
-  const EventPolymarketScreen({super.key});
+/// Marchés liés à une soirée, accessibles depuis son hub uniquement.
+class EventPolymarketScreen extends StatelessWidget {
+  const EventPolymarketScreen({super.key, required this.eventId});
+
+  final int eventId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return const PolymarketTabScreen();
+  Widget build(BuildContext context) {
+    return PolymarketTabScreen(eventId: eventId);
   }
 }

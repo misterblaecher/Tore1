@@ -905,6 +905,13 @@ class Api {
           {required int committeeId, required int yearId}) =>
       '${_client.dio.options.baseUrl}/committees/$committeeId/finances/export.csv?year_id=$yearId';
 
+  /// Contenu d'un export protégé, avec la session en cours.
+  Future<String> exportText(String url) async =>
+      (await _client.dio.get<String>(url,
+              options: Options(responseType: ResponseType.plain)))
+          .data ??
+      '';
+
   String committeeFinancesSnapshotUrl(
           {required int committeeId, required int yearId}) =>
       '${_client.dio.options.baseUrl}/committees/$committeeId/finances/snapshot.json?year_id=$yearId';
@@ -1390,12 +1397,22 @@ class Api {
       '/wallet/transfers',
       data: {
         if (eventId != null) 'event_id': eventId,
-        'to_user_id': toUserId,
+        ...giftTarget(toUserId),
         'amount': amountCents,
+        'reason_text': 'Cadeau',
       },
       options: Options(headers: {'Idempotency-Key': idempotencyKey}),
     );
     return Map<String, dynamic>.from(res.data as Map);
+  }
+
+  /// Accepte un code collé tel quel, le lien du QR cadeau ou celui du QR crédits.
+  static Map<String, String> giftTarget(String raw) {
+    final text = raw.trim();
+    final query = Uri.tryParse(text)?.queryParameters ?? const {};
+    final token = query['gt'];
+    if (token != null && token.isNotEmpty) return {'to_qr_token': token};
+    return {'to_user_id': query['uid'] ?? text};
   }
 
   Future<Map<String, dynamic>> walletGiftReceiveQr({int? eventId}) async {

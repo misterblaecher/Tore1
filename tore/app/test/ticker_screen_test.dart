@@ -56,7 +56,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Module indisponible'), findsOneWidget);
-    expect(find.text('Ce module est désactivé pour cet event.'), findsOneWidget);
+    expect(find.text('L’organisateur n’a pas activé le direct pour cette soirée.'), findsOneWidget);
   });
 
   testWidgets('TickerScreen renders ticker when ticker is enabled',
@@ -64,7 +64,7 @@ void main() {
     await _pumpTicker(tester, () async => _config(tickerEnabled: true));
     await tester.pumpAndSettle();
 
-    expect(find.text('Ticker'), findsOneWidget);
+    expect(find.text('En direct'), findsOneWidget);
     expect(find.text('Aucune activité.'), findsOneWidget);
     expect(find.text('Module indisponible'), findsNothing);
   });
@@ -78,7 +78,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text('Impossible de charger la configuration du ticker.'),
+      find.text('Impossible de charger le direct.'),
       findsOneWidget,
     );
     expect(find.text('Réessayer'), findsOneWidget);

@@ -191,3 +191,27 @@ def test_audit_log_presence_for_writes():
         assert join_log is not None
         assert join_log.actor_user_id is not None
         assert join_log.idempotency_key == 'orga-audit-join-1'
+
+
+def test_orgas_recent_query_avoids_sqlite_only_scalar_max():
+    """max(a, b) marche en SQLite mais fait planter /orgas sur Postgres."""
+    import re
+
+    from sqlalchemy import event
+    from sqlalchemy.dialects import postgresql
+
+    from db import engine
+
+    captured = []
+
+    def capture(_conn, clause, _multi, _params, _options):
+        captured.append(str(clause.compile(dialect=postgresql.dialect())))
+
+    event.listen(engine, "before_execute", capture)
+    try:
+        assert TestClient(app).get("/orgas?sort=recent").status_code == 200
+    finally:
+        event.remove(engine, "before_execute", capture)
+    listing = [sql for sql in captured if "last_active_at" in sql]
+    assert listing
+    assert not any(re.search(r"max\(\(SELECT", sql) for sql in listing)

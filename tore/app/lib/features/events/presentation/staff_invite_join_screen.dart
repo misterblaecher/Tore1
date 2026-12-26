@@ -9,6 +9,7 @@ import '../../community/community_models.dart';
 import '../../entry/presentation/entry_staff_screen.dart';
 import '../../staff/presentation/staff_providers.dart';
 import 'event_manage_landing_screen.dart';
+import '../../../shared/utils/api_date.dart';
 
 class StaffInviteJoinScreen extends ConsumerStatefulWidget {
   const StaffInviteJoinScreen({super.key, required this.code});
@@ -86,7 +87,7 @@ class _StaffInviteJoinScreenState extends ConsumerState<StaffInviteJoinScreen> {
                     ? StaffSessionRole.manager
                     : StaffSessionRole.entry,
             expiresAt:
-                DateTime.tryParse((result['expiresAt'] ?? '').toString()),
+                parseApiDate(result['expiresAt']),
           );
       if (!mounted) return;
       if (role == 'ENTRY') {

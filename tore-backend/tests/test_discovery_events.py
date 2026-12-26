@@ -226,3 +226,33 @@ def test_all_anonymous_event_reads_hide_private_draft_and_ended_rows():
         assert client.get(f"/open?type=event&id={event_id}").status_code == 404
 
     assert client.get(f"/events/{seeded['event_id']}").status_code == 401
+
+
+def test_events_expose_host_id_for_structures_only():
+    seeded = _seed_discovery_events()
+    session = get_session()
+    try:
+        bar_id = seeded["bar_id"]
+        personal = Event(
+            bar_id=bar_id,
+            name=f"Perso {secrets.token_hex(4)}",
+            starts_at=now_utc() + timedelta(hours=2),
+            ends_at=now_utc() + timedelta(hours=5),
+            host_type="user",
+            host_id="12345",
+            visibility="PUBLIC",
+            publication_status="PUBLISHED",
+        )
+        session.add(personal)
+        session.commit()
+        personal_id = personal.id
+    finally:
+        session.close()
+
+    with TestClient(app) as client:
+        response = client.get("/events", params={"bar_id": bar_id})
+    assert response.status_code == 200
+    by_id = {row["id"]: row for row in response.json()}
+    assert by_id[seeded["event_id"]]["host"]["id"] == seeded["org_id"]
+    # Un identifiant de compte ne doit jamais sortir dans une liste publique.
+    assert by_id[personal_id]["host"]["id"] is None

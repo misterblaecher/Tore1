@@ -36,7 +36,7 @@ class QrStatusScreen extends StatelessWidget {
               ],
               const Spacer(),
               ToreCTA(
-                label: 'Rescan',
+                label: 'Scanner à nouveau',
                 onPressed: () => Navigator.of(context).pop(),
               ),
               const SizedBox(height: 10),

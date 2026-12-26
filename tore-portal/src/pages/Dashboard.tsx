@@ -4,7 +4,7 @@ import Layout from '../ui/Layout'
 import { api, API_BASE, ApiError } from '../lib/api'
 import { isApiUnavailable } from '../lib/errors'
 import ApiUnavailable from '../ui/ApiUnavailable'
-import { hasOrgaHubAccess } from '../lib/authz'
+import { hasGlobalAdmin, hasOrgaHubAccess } from '../lib/authz'
 
 type BarOut = {
   id: number
@@ -382,6 +382,14 @@ export default function Dashboard() {
               Safety Stats
             </Link>
           </>
+        ) : null}
+        <Link to="/perks-admin" style={{ display: 'inline-block', padding: '10px 14px', borderRadius: 12, border: '1px solid rgba(255,196,48,0.45)', background: 'rgba(255,196,48,0.2)', color: '#fff', fontWeight: 800, textDecoration: 'none' }}>
+          Avantages
+        </Link>
+        {hasGlobalAdmin() ? (
+          <Link to="/admin/moderation" style={{ display: 'inline-block', padding: '10px 14px', borderRadius: 12, border: '1px solid rgba(255,196,48,0.45)', background: 'rgba(255,196,48,0.2)', color: '#fff', fontWeight: 800, textDecoration: 'none' }}>
+            Signalements et carte
+          </Link>
         ) : null}
         <Link
           to="/market-admin"

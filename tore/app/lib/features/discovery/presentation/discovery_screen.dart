@@ -329,17 +329,17 @@ String eventTimeLabel(DiscoveryEvent event, {DateTime? now}) {
 /// Modules connus → (libellé, icône). Les modules inconnus sont ignorés.
 List<(String, IconData)> eventModuleTags(DiscoveryEvent event, {int max = 2}) {
   const known = <String, (String, IconData)>{
-    'polymarket': ('Bets', Icons.query_stats),
-    'bets': ('Bets', Icons.query_stats),
-    'hunt': ('Hunts', Icons.track_changes),
-    'hunts': ('Hunts', Icons.track_changes),
+    'polymarket': ('Picks', Icons.query_stats),
+    'bets': ('Picks', Icons.query_stats),
+    'hunt': ('Chasse', Icons.track_changes),
+    'hunts': ('Chasse', Icons.track_changes),
     'music': ('Musique', Icons.music_note_outlined),
     'music_vote': ('Musique', Icons.music_note_outlined),
     'market': ('Shots Market', Icons.swap_vert),
     'menu_market': ('Shots Market', Icons.swap_vert),
     'menu': ('Menu', Icons.room_service_outlined),
     'orders': ('Commande', Icons.local_drink_outlined),
-    'wallet': ('Wallet', Icons.account_balance_wallet_outlined),
+    'wallet': ('Crédits', Icons.account_balance_wallet_outlined),
     'battles': ('Battles', Icons.sports_kabaddi_outlined),
     'wifi': ('WiFi', Icons.wifi),
   };

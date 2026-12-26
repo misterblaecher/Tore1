@@ -1,3 +1,5 @@
+import '../../shared/utils/api_date.dart';
+
 class MyEventSummary {
   final int id;
   final String name;
@@ -35,9 +37,9 @@ class MyEventSummary {
     return MyEventSummary(
       id: (json['id'] as num?)?.toInt() ?? 0,
       name: (json['name'] ?? '').toString(),
-      startAt: DateTime.tryParse((json['startAt'] ?? '').toString()) ??
+      startAt: parseApiDate(json['startAt']) ??
           DateTime.fromMillisecondsSinceEpoch(0),
-      endAt: DateTime.tryParse((json['endAt'] ?? '').toString()) ??
+      endAt: parseApiDate(json['endAt']) ??
           DateTime.fromMillisecondsSinceEpoch(0),
       venue: json['venue']?.toString(),
       visibility: (json['visibility'] ?? 'PRIVATE').toString(),
@@ -56,8 +58,8 @@ class MyEventSummary {
   Map<String, dynamic> toJson() => {
         'id': id,
         'name': name,
-        'startAt': startAt.toIso8601String(),
-        'endAt': endAt.toIso8601String(),
+        'startAt': startAt.toUtc().toIso8601String(),
+        'endAt': endAt.toUtc().toIso8601String(),
         'venue': venue,
         'visibility': visibility,
         'publicationStatus': publicationStatus,
@@ -101,7 +103,7 @@ class OrgaSummary {
       joinMode: (json['joinMode'] ?? json['join_mode'] ?? 'OPEN_MEMBERSHIP')
           .toString(),
       followersCount: (json['followersCount'] as num?)?.toInt() ?? 0,
-      lastActiveAt: DateTime.tryParse((json['lastActiveAt'] ?? '').toString()),
+      lastActiveAt: parseApiDate(json['lastActiveAt']),
     );
   }
 }
@@ -149,6 +151,39 @@ MembershipStatus parseMembershipStatus(String? raw) {
       return MembershipStatus.active;
   }
 }
+
+String orgaTypeLabel(String? raw) => switch ((raw ?? '').toLowerCase()) {
+      'comite' || 'committee' => 'Comité',
+      'bar' => 'Bar',
+      'asso' || 'association' => 'Asso',
+      'ordre' => 'Ordre',
+      'cercle' => 'Cercle',
+      _ => 'Structure',
+    };
+
+String orgaRoleLabel(Object? raw) => switch ('${raw ?? ''}'.toUpperCase()) {
+      'FOLLOWER' => 'Abonné',
+      'MEMBER' => 'Membre',
+      'STAFF' => 'Staff',
+      'BUREAU' => 'Bureau',
+      'ADMIN' => 'Admin',
+      'OWNER' => 'Responsable',
+      'PRESIDENT' => 'Président',
+      'MANAGER' => 'Gérant',
+      'TRESORIER' => 'Trésorier',
+      'HELPER' => 'Bénévole',
+      'ENTRY' => 'Entrées',
+      'BAR' => 'Bar',
+      'BARTENDER' => 'Barman',
+      final other => other.isEmpty ? 'Membre' : other,
+    };
+
+String orgaStatusLabel(Object? raw) => switch ('${raw ?? ''}'.toUpperCase()) {
+      'ACTIVE' => 'Actif',
+      'PENDING' => 'Demande en attente',
+      'REJECTED' => 'Demande refusée',
+      final other => other.isEmpty ? 'Actif' : other,
+    };
 
 String orgaPrimaryCtaLabel(
     {required OrgaJoinMode joinMode, MembershipStatus? status}) {

@@ -12,7 +12,7 @@ import '../../../shared/widgets/api_status_badge.dart';
 import '../../../shared/widgets/service_limited_banner.dart';
 import '../../../state.dart';
 import '../../events/presentation/event_config_providers.dart';
-import '../../leaderboard/presentation/leaderboard_screen.dart';
+import '../../events/presentation/event_ranking_screen.dart';
 import '../../qr/presentation/module_unavailable_screen.dart';
 import '../../wallet/presentation/wallet_screen.dart';
 import 'cart_screen.dart';
@@ -20,6 +20,7 @@ import 'cart_state.dart';
 import 'menu_favorites_provider.dart';
 import 'menu_item_availability.dart';
 import 'menu_item_detail_sheet.dart';
+import '../../../shared/utils/credits_label.dart';
 
 class MenuScreen extends ConsumerStatefulWidget {
   const MenuScreen({super.key, required this.eventId});
@@ -63,16 +64,9 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
 
     int? tickets;
     try {
-      final bal =
-          await api.ticketBalance(eventId: widget.eventId, userId: userId);
-      final ticketsValue = bal['balance'] ??
-          bal['tickets'] ??
-          bal['amount'] ??
-          bal['value'] ??
-          0;
-      tickets = (ticketsValue is num)
-          ? ticketsValue.toInt()
-          : int.tryParse(ticketsValue.toString()) ?? 0;
+      // Les commandes sont payées avec le portefeuille : c'est lui qui compte.
+      final wallet = await api.walletMe();
+      tickets = (wallet['balance_tickets'] as num?)?.toInt() ?? 0;
     } catch (_) {
       isOffline = true;
     }
@@ -117,7 +111,7 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
     if (config != null && !config.menuEnabled) {
       return const ModuleUnavailableScreen(
         title: 'Menu indisponible',
-        message: 'Ce module est désactivé pour cet event.',
+        message: 'Le menu n’est pas activé pour cette soirée.',
         reasonCode: 'module_off',
       );
     }
@@ -129,7 +123,7 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('Menu — Event ${widget.eventId}'),
+        title: const Text('Menu'),
         actions: [
           if (kDebugMode)
             IconButton(
@@ -164,7 +158,7 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
             icon: const Icon(Icons.emoji_events_outlined),
             onPressed: () {
               Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => LeaderboardScreen(eventId: widget.eventId)));
+                  builder: (_) => EventRankingScreen(eventId: widget.eventId)));
             },
           ),
         ],
@@ -212,8 +206,10 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
             child: Row(
               children: [
-                ApiStatusBadge(isOffline: isOffline),
-                const SizedBox(width: 8),
+                if (isOffline) ...[
+                  const ApiStatusBadge(isOffline: true),
+                  const SizedBox(width: 8),
+                ],
                 Badge(
                   label: Text(cart.totalItems.toString()),
                   child: IconButton(
@@ -234,7 +230,7 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
                   ),
                 ),
                 if (tickets != null)
-                  Chip(label: Text('🎟️ $tickets Credits'))
+                  Chip(label: Text(creditsLabel(tickets)))
                 else
                   const SizedBox.shrink(),
                 const SizedBox(width: 8),
@@ -307,10 +303,9 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
                     final type = (d['type'] ?? '').toString();
                     final base = (d['base_price_cents'] as int?) ?? 0;
                     final eff = (d['effective_price_cents'] as int?) ?? base;
-                    final effPrice = (eff / 100.0).toStringAsFixed(2);
-                    final subtitle = type.isEmpty
-                        ? 'Prix: $effPrice €'
-                        : '$type • $effPrice €';
+                    final effPrice = euroLabel(eff);
+                    final subtitle =
+                        type.isEmpty ? effPrice : '$type • $effPrice';
 
                     final requiredTickets = _requiredTickets(d);
                     final hasEnoughTickets =
@@ -378,10 +373,11 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
                           ),
                         ],
                       ),
-                      subtitle: Text(subtitle),
-                      leading: isOut
-                          ? const Chip(label: Text('RUPTURE'))
-                          : (isLow ? const Chip(label: Text('LOW')) : null),
+                      subtitle: Text(isOut
+                          ? '$subtitle · Rupture'
+                          : isLow
+                              ? '$subtitle · Bientôt fini'
+                              : subtitle),
                       trailing: SizedBox(
                         width: 130,
                         child: ElevatedButton(
@@ -424,7 +420,7 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
                                         : (isOut
                                             ? 'RUPTURE'
                                             : (!hasEnoughTickets
-                                                ? 'Credits ×$requiredTickets'
+                                                ? '×$requiredTickets crédits'
                                                 : 'Ajouter')))),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,

@@ -40,7 +40,7 @@ class ModuleUnavailableScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 16),
                 ToreCTA(
-                  label: 'Retry scan',
+                  label: 'Scanner à nouveau',
                   style: ToreCTAStyle.secondary,
                   onPressed: () => Navigator.of(context).pop(),
                 ),

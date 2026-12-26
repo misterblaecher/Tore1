@@ -153,7 +153,7 @@ void main() {
           home: Scaffold(body: EventOperationalHubScreen(capability: cap))),
     ));
     await tester.pumpAndSettle();
-    expect(find.text('État : LIVE'), findsOneWidget);
+    expect(find.text('État : En cours'), findsOneWidget);
     expect(find.text('Entrées : 42'), findsOneWidget);
     expect(find.text('Contrôle des entrées · hors ligne'), findsOneWidget);
     expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
@@ -197,7 +197,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Entrées : 42'), findsOneWidget);
     expect(find.text('Recettes estimées'), findsOneWidget);
-    expect(find.text('120.00 €'), findsOneWidget);
+    expect(find.text('120,00 €'), findsOneWidget);
     expect(find.text('Bilan en cache · lecture seule'), findsOneWidget);
     await tester.ensureVisible(find.text('Ouvrir le bilan soirée'));
     await tester.tap(find.text('Ouvrir le bilan soirée'));
@@ -234,9 +234,9 @@ void main() {
           home: Scaffold(body: BarOperationalHubScreen(capability: cap))),
     ));
     await tester.pumpAndSettle();
-    expect(find.text('État partenaire : ACTIVE'), findsOneWidget);
-    expect(find.text('Commande #7 · NEW'), findsOneWidget);
-    expect(find.text('ACCEPT'), findsOneWidget);
+    expect(find.text('Bar partenaire actif'), findsOneWidget);
+    expect(find.text('Commande n° 7 · nouvelle'), findsOneWidget);
+    expect(find.text('PRÉPARER'), findsOneWidget);
     expect(find.byTooltip('Annuler'), findsOneWidget);
   });
 
@@ -281,7 +281,7 @@ void main() {
     ));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Cola'));
-    expect(find.textContaining('3.50 €'), findsOneWidget);
+    expect(find.textContaining('3,50 €'), findsOneWidget);
     expect(find.text('Menu local · lecture seule'), findsOneWidget);
     expect(
         tester
@@ -471,7 +471,7 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    expect(find.text('État : LIVE'), findsOneWidget);
+    expect(find.text('État : En cours'), findsOneWidget);
 
     await tester.tap(find.text("Changer l'état"));
     await tester.pumpAndSettle();
@@ -488,7 +488,7 @@ void main() {
     expect(sentReason, 'Pause opérationnelle');
     expect(hubLoads, greaterThanOrEqualTo(2));
     expect(capabilityLoads, greaterThanOrEqualTo(1));
-    expect(find.text('État : PAUSE'), findsOneWidget);
+    expect(find.text('État : En pause'), findsOneWidget);
   });
 
   testWidgets('server refusal keeps the current event state',
@@ -533,7 +533,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text("Changement d'état refusé par le serveur"), findsOneWidget);
-    expect(find.text('État : LIVE'), findsOneWidget);
+    expect(find.text('État : En cours'), findsOneWidget);
     expect(hubLoads, 1);
   });
 

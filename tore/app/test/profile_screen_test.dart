@@ -55,6 +55,7 @@ void main() {
             ref, const AuthSessionState.authenticated(null))),
         ownerProfileProvider
             .overrideWith((_) async => const ProfileLoadResult(userProfile)),
+        appModulesProvider.overrideWith((_) async => const {}),
         affiliationsProvider.overrideWith((_) async => const [
               Affiliation(
                 id: 4,
@@ -123,6 +124,7 @@ void main() {
             ref, const AuthSessionState.authenticated(null))),
         ownerProfileProvider
             .overrideWith((_) async => const ProfileLoadResult(userProfile)),
+        appModulesProvider.overrideWith((_) async => const {}),
         affiliationsProvider.overrideWith((_) async => const [
               Affiliation(
                 id: 4,

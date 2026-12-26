@@ -4,12 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/auth/providers.dart';
 import '../../../theme/da.dart';
 import '../../../ui/da/da_widgets.dart';
+import '../../home/presentation/home_providers.dart';
 import '../../operations/presentation/invitation_center_screen.dart';
 import '../../profile/presentation/profile_providers.dart';
+import '../../wallet/presentation/credit_screen.dart';
 import 'shell_tab_provider.dart';
 
 /// En-tête TORÈ des maquettes : avatar à gauche, logo feu au centre,
-/// cloche (invitations) à droite.
+/// cloche (invitations) et Crédit TORÈ à droite.
 class ToreTopBar extends ConsumerWidget {
   const ToreTopBar({super.key, this.leading, this.trailing});
 
@@ -52,13 +54,20 @@ class ToreTopBar extends ConsumerWidget {
 
     final right = trailing ??
         (session.isAuthed
-            ? DaIconBox(
-                icon: Icons.notifications_none_rounded,
-                tooltip: 'Invitations',
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                      builder: (_) => const InvitationCenterScreen()),
-                ),
+            ? Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  DaIconBox(
+                    icon: Icons.notifications_none_rounded,
+                    tooltip: 'Invitations',
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                          builder: (_) => const InvitationCenterScreen()),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  const _CreditPill(),
+                ],
               )
             : const SizedBox(width: 46));
 
@@ -70,8 +79,64 @@ class ToreTopBar extends ConsumerWidget {
           children: [
             SizedBox(width: 50, child: Align(alignment: Alignment.centerLeft, child: left)),
             const Expanded(child: Center(child: ToreWordmark(height: 52))),
-            SizedBox(width: 50, child: Align(alignment: Alignment.centerRight, child: right)),
+            right,
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Solde de Crédits TORÈ, ouvre le détail.
+class _CreditPill extends ConsumerWidget {
+  const _CreditPill();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final balance = ref.watch(creditBalanceProvider).valueOrNull;
+    final label = balance == null
+        ? '—'
+        : balance >= 10000
+            ? '${balance ~/ 1000}k'
+            : '$balance';
+    return Semantics(
+      button: true,
+      label: balance == null
+          ? 'Crédit TORÈ indisponible'
+          : 'Crédit TORÈ : $balance',
+      excludeSemantics: true,
+      child: Material(
+        color: DaColors.goldInk,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(DaRadii.md),
+          side: const BorderSide(color: DaColors.goldDeep),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(DaRadii.md),
+          onTap: () async {
+            await Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const CreditScreen()),
+            );
+            if (context.mounted) ref.invalidate(creditBalanceProvider);
+          },
+          child: SizedBox(
+            height: 46,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 9),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.account_balance_wallet_outlined,
+                      size: 18, color: DaColors.gold),
+                  const SizedBox(width: 6),
+                  Text(
+                    label,
+                    style: DaText.metric.copyWith(fontSize: 19),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );

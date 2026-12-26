@@ -120,7 +120,7 @@ class _OrgaPostsScreenState extends ConsumerState<OrgaPostsScreen> {
                                   PopupMenuItem(
                                       value: 'pin', child: Text('Pin')),
                                   PopupMenuItem(
-                                      value: 'delete', child: Text('Delete')),
+                                      value: 'delete', child: Text('Supprimer')),
                                 ],
                               )
                             : null,

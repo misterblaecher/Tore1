@@ -27,7 +27,9 @@ class _EmailAuthScreenState extends ConsumerState<EmailAuthScreen> {
 
   Future<void> _requestCode() async {
     if (_cooldown > 0) return;
-    if (ref.read(networkStatusProvider) != NetworkState.online) {
+    // Un réseau lent ne doit pas bloquer la connexion : le backend met souvent
+    // plus de 3 s à se réveiller.
+    if (ref.read(networkStatusProvider) == NetworkState.offline) {
       setState(() => _error = 'Hors-ligne. Vérifie ta connexion.');
       return;
     }
@@ -152,8 +154,8 @@ class _EmailAuthScreenState extends ConsumerState<EmailAuthScreen> {
                     loading: _loading,
                     onPressed: _loading ||
                             _cooldown > 0 ||
-                            ref.watch(networkStatusProvider) !=
-                                NetworkState.online
+                            ref.watch(networkStatusProvider) ==
+                                NetworkState.offline
                         ? null
                         : _requestCode,
                   ),

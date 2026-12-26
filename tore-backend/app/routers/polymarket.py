@@ -5,11 +5,23 @@ from typing import Iterator, List, Optional
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from fastapi.responses import StreamingResponse
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from db import now_utc
-from models import AppUser, Bet, BetResolutionLog, EventConfig, EventRuntimeState, EventStaff, PolymarketEventIdempotency
-from app.legacy.monolith import get_current_user
+from models import (
+    AppUser,
+    Bet,
+    BetDispute,
+    BetResolutionLog,
+    EventConfig,
+    EventPredictionSettings,
+    EventRuntimeState,
+    EventStaff,
+    PolymarketEventIdempotency,
+    PredictionRule,
+)
+from app.legacy.monolith import get_current_user, resolve_event_role
 from app.schemas.polymarket import (
     BetCreateIn,
     BetDetailOut,
@@ -25,7 +37,9 @@ from app.schemas.polymarket import (
     BetShareOut,
     BetTimelinePointOut,
 )
-from app.services import polymarket_service, rate_limit_service
+from app.services import polymarket_service, prediction_settlement_service, rate_limit_service
+from app.services.audit_service import write_audit_log
+from app.services.feature_policy_service import value_predictions_enabled
 from app.services.p3_common import ensure_event_action_allowed
 
 router = APIRouter()
@@ -75,8 +89,10 @@ def _assert_event_polymarket_write_allowed(db: Session, event_id: int) -> None:
 
 def _can_create_or_resolve(db: Session, event_id: int, user_id: str) -> bool:
     staff = db.query(EventStaff).filter(EventStaff.event_id == event_id, EventStaff.user_id == user_id, EventStaff.is_active.is_(True)).first()
-    role = (staff.role if staff else "").lower()
-    return role == "admin"
+    if staff and staff.revoked_at is None and (staff.role or "").lower() == "admin":
+        return True
+    # Les responsables de la structure organisatrice gèrent aussi ses marchés.
+    return resolve_event_role(db, user_id, event_id) == "admin"
 
 
 def _rate_limit_event_create(user_id: str) -> None:
@@ -97,7 +113,13 @@ def _gate_bet_event_state(db: Session, bet_id: int, write: bool = True) -> None:
     if not bet:
         return
     if bet.event_id is not None:
-        ensure_event_action_allowed(db, bet.event_id, "polymarket_enabled", write=write)
+        try:
+            ensure_event_action_allowed(db, bet.event_id, "polymarket_enabled", write=write)
+        except HTTPException as exc:
+            # Soirée finie : on doit encore pouvoir lire le résultat de ses Picks.
+            reason = exc.detail.get("reason") if isinstance(exc.detail, dict) else None
+            if write or reason != "event_ended":
+                raise
 
 
 def _global_market_row(bet: Bet, snapshot: dict) -> dict:
@@ -141,6 +163,8 @@ def _global_market_detail(bet: Bet, snapshot: dict, detail: dict, me: dict | Non
             "avgPrice": None,
             "pnl": None,
             "isWinner": None,
+            "payoutYes": round(float(me.get("payout_yes") or 0)) if me else 0,
+            "payoutNo": round(float(me.get("payout_no") or 0)) if me else 0,
         },
     }
 
@@ -162,6 +186,7 @@ def list_polymarket_global(
     if type_norm not in {"all", "objective", "subjective"}:
         raise polymarket_service.polymarket_error(422, "invalid_market", "Invalid type")
 
+    prediction_settlement_service.settle_due_markets(db)
     mapped_status = None if status_norm == "all" else status_norm
     rows, next_cursor = polymarket_service.list_markets_cursor(
         db,
@@ -241,6 +266,7 @@ def polymarket_market_detail(
     db: Session = Depends(get_db),
 ):
     _gate_bet_event_state(db, market_id, write=False)
+    prediction_settlement_service.settle_due_markets(db, bet_id=market_id)
     bet = db.get(Bet, market_id)
     if not bet:
         raise polymarket_service.polymarket_error(404, "invalid_market", "Bet not found")
@@ -254,11 +280,56 @@ def polymarket_market_detail(
     )
     market_snapshot = polymarket_service.market_snapshot_for_user(db, bet, user.id)
     me = polymarket_service.get_bet_me(db, bet_id=market_id, user=user, include_wallet_balance=False)
+    market = _global_market_detail(bet, market_snapshot, detail, me)
+    market.update(
+        {
+            "poolYes": int(bet.pool_yes_tickets or 0),
+            "poolNo": int(bet.pool_no_tickets or 0),
+            "participants": polymarket_service.market_participants_count(db, market_id),
+            "closesAt": bet.deadline_at.isoformat() if bet.deadline_at else None,
+            "history": polymarket_service.market_price_history(db, bet),
+            "participationEnabled": value_predictions_enabled(),
+            **_market_resolution(db, bet, me, user.id),
+        }
+    )
     return {
-        "market": _global_market_detail(bet, market_snapshot, detail, me),
+        "market": market,
         "detail": detail,
         "my_history": history,
         "next_cursor": next_cursor,
+    }
+
+
+def _disputes_count(db: Session, bet_id: int) -> int:
+    return int(db.scalar(select(func.count()).select_from(BetDispute).where(BetDispute.bet_id == bet_id)) or 0)
+
+
+def _market_resolution(db: Session, bet: Bet, me: dict, user_id: str) -> dict:
+    pending = bet.status == "RESOLVED_PENDING"
+    window_end = bet.resolved_at + timedelta(minutes=int(bet.dispute_window_minutes or 0)) if bet.resolved_at else None
+    disputed_by_me = (
+        db.query(BetDispute.id).filter(BetDispute.bet_id == bet.id, BetDispute.user_id == user_id).first() is not None
+    )
+    rule = db.get(PredictionRule, bet.id)
+    return {
+        "isFinal": bet.status in {"FINALIZED", "CANCELLED"},
+        "disputeUntil": window_end.isoformat() if pending and window_end else None,
+        "disputesCount": _disputes_count(db, bet.id),
+        "disputedByMe": disputed_by_me,
+        "canDispute": bool(
+            pending
+            and window_end
+            and now_utc() < window_end
+            and not disputed_by_me
+            and int(me.get("stake_total") or 0) > 0
+        ),
+        "autoRule": {
+            "label": prediction_settlement_service.METRIC_LABELS.get(rule.metric, rule.metric),
+            "threshold": rule.threshold,
+            "observed": rule.observed_value,
+        }
+        if rule
+        else None,
     }
 
 
@@ -362,6 +433,7 @@ def list_event_polymarket_markets(
 ):
     _ensure_event_polymarket_enabled(db, event_id)
     _runtime_write_guard_for_event(db, event_id)
+    prediction_settlement_service.settle_due_markets(db, event_id=event_id)
     user = polymarket_service.optional_current_user(authorization, db)
 
     status_norm = (status or "all").strip().lower()
@@ -392,6 +464,49 @@ def list_event_polymarket_markets(
         items.append(_event_market_row(bet, row))
 
     return {"items": items, "next_cursor": next_cursor}
+
+
+@router.get("/events/{event_id}/polymarket/settings")
+def get_event_prediction_settings(event_id: int, user: AppUser = Depends(get_current_user), db: Session = Depends(get_db)):
+    row = db.get(EventPredictionSettings, event_id)
+    return {
+        "staffCanPlay": True if row is None else bool(row.staff_can_play),
+        "canManage": _can_create_or_resolve(db, event_id, user.id),
+        "metrics": [{"key": key, "label": label} for key, label in prediction_settlement_service.METRIC_LABELS.items()],
+    }
+
+
+@router.put("/events/{event_id}/polymarket/settings")
+def put_event_prediction_settings(
+    event_id: int,
+    payload: dict,
+    user: AppUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    _ensure_event_polymarket_enabled(db, event_id)
+    if not _can_create_or_resolve(db, event_id, user.id):
+        raise HTTPException(status_code=403, detail={"reason": "forbidden", "message": "Missing permission"})
+    if not isinstance(payload.get("staffCanPlay"), bool):
+        raise HTTPException(status_code=422, detail="staffCanPlay must be a boolean")
+    row = db.get(EventPredictionSettings, event_id) or EventPredictionSettings(event_id=event_id)
+    row.staff_can_play = payload["staffCanPlay"]
+    row.updated_by_user_id = user.id
+    row.updated_at = now_utc()
+    db.add(row)
+    write_audit_log(
+        db,
+        actor_partner_id=None,
+        actor_user_id=user.id,
+        actor_role="app_user",
+        action="polymarket.settings.update",
+        entity_type="event_prediction_settings",
+        entity_id=str(event_id),
+        event_id=event_id,
+        bar_id=None,
+        payload={"staff_can_play": row.staff_can_play},
+    )
+    db.commit()
+    return {"staffCanPlay": row.staff_can_play}
 
 
 @router.post("/events/{event_id}/polymarket")
@@ -430,7 +545,17 @@ def create_event_polymarket_market(
     if raw_resolves_at:
         parsed = datetime.fromisoformat(str(raw_resolves_at))
         resolves_at = parsed if parsed.tzinfo is None else parsed.astimezone(timezone.utc).replace(tzinfo=None)
+    rule = prediction_settlement_service.parse_rule(payload.get("rule"))
+    if rule and market_type != "OBJECTIVE":
+        raise polymarket_service.polymarket_error(422, "invalid_rule", "Automatic rules need an objective market")
     rules = str(payload.get("rules") or payload.get("description") or "").strip() or "Event polymarket market"
+    if rule:
+        rules = prediction_settlement_service.rule_text(*rule)
+    resolver_user_id = None
+    if market_type == "SUBJECTIVE":
+        resolver_user_id = str(payload.get("resolverUserId") or user.id).strip()
+        if db.get(AppUser, resolver_user_id) is None:
+            raise polymarket_service.polymarket_error(422, "invalid_market", "Unknown resolver")
 
     bet_payload = BetCreateIn(
         scope="EVENT",
@@ -440,9 +565,12 @@ def create_event_polymarket_market(
         deadline_at=resolves_at,
         rules_text=rules,
         dispute_window_minutes=60,
+        resolver_user_id=resolver_user_id,
     )
     created = polymarket_service.create_bet(db, payload=bet_payload, user=user)
     bet = db.get(Bet, int(created["id"]))
+    if rule:
+        db.add(PredictionRule(bet_id=bet.id, metric=rule[0], threshold=rule[1]))
     response = _event_market_row(bet, polymarket_service.market_snapshot_for_user(db, bet, user.id))
     db.add(PolymarketEventIdempotency(event_id=event_id, market_id=bet.id, action="create", actor_user_id=user.id, idempotency_key=idem, response_json=response))
     polymarket_service.audit_polymarket(db, action="polymarket.event.create", user=user, bet=bet, payload={"idempotency_key": idem, "type": market_type})
@@ -483,16 +611,32 @@ def resolve_event_polymarket_market(
         raise polymarket_service.polymarket_error(422, "reason_required", "reason required")
 
     if outcome == "VOID":
-        if bet.status == "FINALIZED":
+        bet = db.execute(select(Bet).where(Bet.id == market_id).with_for_update()).scalar_one()
+        if bet.status in {"FINALIZED", "CANCELLED"}:
             raise polymarket_service.polymarket_error(409, "already_resolved", "Bet already resolved")
-        bet.status = "RESOLVED_PENDING"
+        # Marché annulé : chacun récupère sa mise tout de suite.
         bet.resolved_outcome = "VOID"
-        bet.resolved_at = now_utc()
+        bet.resolved_at = bet.finalized_at = now_utc()
+        prediction_settlement_service.pay_out(db, bet)
+        bet.status = "FINALIZED"
         db.add(bet)
         db.add(BetResolutionLog(bet_id=bet.id, actor_user_id=user.id, action="resolve", outcome="VOID", notes=reason))
         resolved = polymarket_service.bet_out(bet)
+    elif bet.status == "RESOLVED_PENDING" and _disputes_count(db, bet.id) > 0:
+        # Résultat contesté : la décision de l'organisateur est définitive.
+        bet = db.execute(
+            select(Bet).where(Bet.id == market_id).with_for_update().execution_options(populate_existing=True)
+        ).scalar_one()
+        if bet.status != "RESOLVED_PENDING":
+            raise polymarket_service.polymarket_error(409, "already_resolved", "Bet already resolved")
+        bet.resolved_outcome = outcome
+        prediction_settlement_service.pay_out(db, bet)
+        bet.status = "FINALIZED"
+        bet.finalized_at = now_utc()
+        db.add(BetResolutionLog(bet_id=bet.id, actor_user_id=user.id, action="dispute_decision", outcome=outcome, notes=reason))
+        resolved = polymarket_service.bet_out(bet)
     else:
-        resolved = polymarket_service.resolve_bet(db, bet_id=market_id, outcome=outcome, actor=user)
+        resolved = polymarket_service.resolve_bet(db, bet_id=market_id, outcome=outcome, actor=user, authorized=True)
         db.add(BetResolutionLog(bet_id=bet.id, actor_user_id=user.id, action="resolve_reason", outcome=outcome, notes=reason))
 
     response = {"market": resolved, "payouts": None}
@@ -625,6 +769,7 @@ def my_positions_ultra(
     user: AppUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    prediction_settlement_service.settle_due_markets(db)
     items, next_cursor = polymarket_service.list_my_positions_cursor(
         db,
         user_id=user.id,

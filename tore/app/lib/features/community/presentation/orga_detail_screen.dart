@@ -19,6 +19,7 @@ import '../../../ui/components/tore_chip.dart';
 import '../../../ui/components/tore_cta.dart';
 import '../../../ui/components/tore_list_row.dart';
 import '../../events/presentation/create_event_wizard_screen.dart';
+import 'report_content_sheet.dart';
 import 'orga_events_list_screen.dart';
 import 'orga_invites_admin_screen.dart';
 import 'orga_members_admin_screen.dart';
@@ -50,7 +51,7 @@ class _OrgaDetailScreenState extends ConsumerState<OrgaDetailScreen> {
         writeDisabledReason(ref, intent: WriteIntent.nonCritical);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Organisation')),
+      appBar: AppBar(title: const Text('Structure')),
       body: FutureBuilder<List<dynamic>>(
         future: Future.wait([
           api.getOrga(widget.orgId),
@@ -64,7 +65,7 @@ class _OrgaDetailScreenState extends ConsumerState<OrgaDetailScreen> {
           if (snap.connectionState == ConnectionState.waiting)
             return const Center(child: CircularProgressIndicator());
           if (snap.hasError || !snap.hasData)
-            return const Center(child: Text('Erreur chargement orga'));
+            return const Center(child: Text('Structure indisponible.'));
           final orga = Map<String, dynamic>.from(snap.data![0] as Map);
           final publicResult = snap.data![1] as OrgaEventsResult;
           final posts =
@@ -115,6 +116,17 @@ class _OrgaDetailScreenState extends ConsumerState<OrgaDetailScreen> {
           return ListView(
             padding: const EdgeInsets.all(12),
             children: [
+              if ((orga['slug'] ?? '').toString().isNotEmpty)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: () => reportContent(context, ref,
+                        slug: orga['slug'].toString(),
+                        targetType: 'STRUCTURE'),
+                    icon: const Icon(Icons.flag_outlined, size: 18),
+                    label: const Text('Signaler'),
+                  ),
+                ),
               ToreCard(
                 header: Text(orga['name']?.toString() ?? 'Orga',
                     style: Theme.of(context).textTheme.titleLarge),
@@ -127,9 +139,12 @@ class _OrgaDetailScreenState extends ConsumerState<OrgaDetailScreen> {
                         ToreChip(
                             label: (orga['city'] ?? '-').toString(),
                             variant: ToreChipVariant.info),
-                        ToreChip(
-                            label: (orga['instagram_handle'] ?? '@').toString(),
-                            variant: ToreChipVariant.closed),
+                        if ((orga['instagram_handle'] ?? '')
+                            .toString()
+                            .isNotEmpty)
+                          ToreChip(
+                              label: orga['instagram_handle'].toString(),
+                              variant: ToreChipVariant.closed),
                         if (status == MembershipStatus.pending)
                           const ToreChip(
                               label: 'Demande envoyée',
@@ -138,12 +153,12 @@ class _OrgaDetailScreenState extends ConsumerState<OrgaDetailScreen> {
                           ToreChip(
                               label:
                                   myMembership?.role == MembershipRole.follower
-                                      ? 'Follower'
+                                      ? 'Abonné'
                                       : 'Membre',
                               variant: ToreChipVariant.ok),
                         if (current.isCached)
                           const ToreChip(
-                              label: 'CACHE / OFFLINE',
+                              label: 'Hors ligne',
                               variant: ToreChipVariant.warn),
                       ]),
                     ]),
@@ -274,7 +289,7 @@ class _OrgaDetailScreenState extends ConsumerState<OrgaDetailScreen> {
                 ),
               const SizedBox(height: 12),
               ToreCard(
-                header: const Text('Events'),
+                header: const Text('Soirées'),
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -290,20 +305,22 @@ class _OrgaDetailScreenState extends ConsumerState<OrgaDetailScreen> {
                           onSelectionChanged: (v) =>
                               setState(() => _adminTab = v.first),
                         ),
-                      for (final bucket in const [
-                        'TODAY',
-                        'UPCOMING',
-                        'PAST'
-                      ]) ...[
-                        Padding(
-                          padding: const EdgeInsets.only(top: 10, bottom: 6),
-                          child: Text(bucket,
-                              style: Theme.of(context).textTheme.titleSmall),
+                      for (final bucket in _bucketLabels.entries)
+                        if (current.buckets[bucket.key]?.isNotEmpty ??
+                            false) ...[
+                          Padding(
+                            padding: const EdgeInsets.only(top: 10, bottom: 6),
+                            child: Text(bucket.value,
+                                style: Theme.of(context).textTheme.titleSmall),
+                          ),
+                          for (final event in current.buckets[bucket.key]!)
+                            _eventRow(event),
+                        ],
+                      if (current.buckets.values.every((rows) => rows.isEmpty))
+                        const Padding(
+                          padding: EdgeInsets.only(top: 10),
+                          child: Text('Aucune soirée annoncée.'),
                         ),
-                        for (final event in (current.buckets[bucket] ??
-                            const <MyEventSummary>[]))
-                          _eventRow(event),
-                      ],
                       const SizedBox(height: 8),
                       Align(
                         alignment: Alignment.centerRight,
@@ -329,12 +346,10 @@ class _OrgaDetailScreenState extends ConsumerState<OrgaDetailScreen> {
   Widget _eventRow(MyEventSummary event) {
     return ToreListRow(
       title: event.name,
-      subtitle: '${_dateRange(event)} • ${event.status}',
-      trailing: Wrap(spacing: 6, children: [
-        ToreChip(label: event.publicationStatus, variant: ToreChipVariant.info),
-        ToreChip(label: event.visibility, variant: ToreChipVariant.closed),
-        ToreChip(label: event.status, variant: ToreChipVariant.live),
-      ]),
+      subtitle: _dateRange(event),
+      trailing: event.publicationStatus.toUpperCase() == 'PUBLISHED'
+          ? const Icon(Icons.chevron_right)
+          : const ToreChip(label: 'Brouillon', variant: ToreChipVariant.info),
       onTap: () {
         if (event.joined) {
           Navigator.of(context).push(MaterialPageRoute(
@@ -359,6 +374,13 @@ class _OrgaDetailScreenState extends ConsumerState<OrgaDetailScreen> {
       },
     );
   }
+
+  static const _bucketLabels = {
+    'LIVE': 'En cours',
+    'TODAY': 'Aujourd’hui',
+    'UPCOMING': 'À venir',
+    'PAST': 'Passées',
+  };
 
   String _dateRange(MyEventSummary event) {
     final s = event.startAt;

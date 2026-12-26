@@ -388,7 +388,7 @@ class _JoinEventScreenState extends ConsumerState<JoinEventScreen>
                       children: [
                         OutlinedButton(
                             onPressed: _scanJoinQr,
-                            child: const Text('Rescan')),
+                            child: const Text('Scanner à nouveau')),
                         OutlinedButton(
                             onPressed: _resolveByCode,
                             child: const Text('Réessayer')),

@@ -5,6 +5,7 @@ from typing import Iterator
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from fastapi.responses import PlainTextResponse
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from db import now_utc
@@ -69,9 +70,10 @@ def _map_payload(event: Event, settings: EventMapSettings, navettes: EventNavett
     return {
         "enabled": bool(settings.enabled),
         "venueName": settings.venue_name or event.venue,
-        "address": settings.address,
-        "lat": settings.lat,
-        "lng": settings.lng,
+        # Sans réglage de carte, on montre l'adresse publique de la soirée.
+        "address": settings.address or event.address,
+        "lat": settings.lat if settings.lat is not None else event.lat,
+        "lng": settings.lng if settings.lng is not None else event.lng,
         "tecLink": settings.tec_link,
         "wazeLink": settings.waze_link,
         "navettes": {
@@ -115,20 +117,45 @@ def get_public_calendar_events(
     scope: str = Query(default="public"),
     limit: int = Query(default=100, ge=1, le=200),
     cursor: int | None = Query(default=None),
+    q: str | None = Query(default=None, max_length=80),
+    bar_id: int | None = Query(default=None, alias="barId"),
+    orga_id: int | None = Query(default=None, alias="orgaId"),
+    event_type: str | None = Query(default=None, alias="type", max_length=48),
     db: Session = Depends(get_db),
 ):
     if scope != "public":
         raise HTTPException(status_code=400, detail={"reason": "invalid_scope"})
 
-    q = (
+    query = (
         db.query(Event, Bar)
         .join(Bar, Bar.id == Event.bar_id, isouter=True)
-        .filter(Event.starts_at <= to, Event.ends_at >= from_)
+        .filter(
+            Event.starts_at <= to,
+            Event.ends_at >= from_,
+            func.upper(Event.visibility) == "PUBLIC",
+            func.upper(Event.publication_status) == "PUBLISHED",
+        )
         .order_by(Event.starts_at.asc(), Event.id.asc())
     )
+    if q and q.strip():
+        needle = f"%{q.strip().lower()}%"
+        query = query.filter(
+            or_(
+                func.lower(Event.name).like(needle),
+                func.lower(func.coalesce(Event.venue, "")).like(needle),
+                func.lower(func.coalesce(Bar.name, "")).like(needle),
+                func.lower(func.coalesce(Event.host_display_name, "")).like(needle),
+            )
+        )
+    if bar_id is not None:
+        query = query.filter(Event.bar_id == bar_id)
+    if orga_id is not None:
+        query = query.filter(Event.host_type == "orga", Event.host_id == str(orga_id))
+    if event_type:
+        query = query.filter(func.lower(Event.event_type) == event_type.strip().lower())
     if cursor:
-        q = q.filter(Event.id > cursor)
-    rows = q.limit(limit + 1).all()
+        query = query.filter(Event.id > cursor)
+    rows = query.limit(limit + 1).all()
 
     now = now_utc()
     items = []
@@ -149,6 +176,11 @@ def get_public_calendar_events(
                 "address": event.venue,
                 "barId": event.bar_id,
                 "barName": bar.name if bar else None,
+                "hostType": event.host_type,
+                "hostId": event.host_id if event.host_type == "orga" else None,
+                "hostName": event.host_display_name,
+                "eventType": event.event_type,
+                "visibility": "PUBLIC",
                 "status": status,
             }
         )
@@ -158,9 +190,18 @@ def get_public_calendar_events(
 
 
 @router.get("/calendar/events/{event_id}.ics", response_class=PlainTextResponse)
-def get_calendar_event_ics(event_id: int, db: Session = Depends(get_db)):
+def get_calendar_event_ics(
+    event_id: int,
+    reminder: int | None = Query(default=None, ge=5, le=10080, description="Rappel, en minutes avant le début"),
+    db: Session = Depends(get_db),
+):
     event = db.get(Event, event_id)
-    if not event:
+    # Même réponse pour un brouillon et un id inconnu : on ne révèle rien.
+    if (
+        not event
+        or (event.visibility or "PRIVATE").upper() != "PUBLIC"
+        or (event.publication_status or "DRAFT").upper() != "PUBLISHED"
+    ):
         raise HTTPException(status_code=404, detail={"reason": "event_not_found"})
 
     starts = _iso_utc_compact(event.starts_at) or ""
@@ -181,6 +222,17 @@ def get_calendar_event_ics(event_id: int, db: Session = Depends(get_db)):
             f"SUMMARY:{summary}",
             f"LOCATION:{location}",
             f"URL:tore://event/{event.id}",
+            *(
+                [
+                    "BEGIN:VALARM",
+                    "ACTION:DISPLAY",
+                    f"DESCRIPTION:{summary}",
+                    f"TRIGGER:-PT{reminder}M",
+                    "END:VALARM",
+                ]
+                if reminder
+                else []
+            ),
             "END:VEVENT",
             "END:VCALENDAR",
             "",

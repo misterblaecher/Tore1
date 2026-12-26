@@ -1,3 +1,5 @@
+import '../../../shared/utils/api_date.dart';
+
 class EventPublicView {
   const EventPublicView({
     required this.id,
@@ -88,8 +90,8 @@ class EventPublicView {
     return EventPublicView(
       id: (json['id'] as num?)?.toInt() ?? 0,
       name: (json['name'] ?? '').toString(),
-      startAt: DateTime.tryParse((json['startAt'] ?? '').toString())?.toLocal(),
-      endAt: DateTime.tryParse((json['endAt'] ?? '').toString())?.toLocal(),
+      startAt: parseApiDate(json['startAt']),
+      endAt: parseApiDate(json['endAt']),
       eventState: (json['eventState'] ?? 'LIVE').toString(),
       modulesOn: modules,
       canJoin: flags['canJoin'] == true,

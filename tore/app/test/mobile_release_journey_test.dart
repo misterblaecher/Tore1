@@ -9,8 +9,10 @@ import 'package:tore/features/discovery/presentation/discovery_providers.dart';
 import 'package:tore/features/events/data/event_detail_repository.dart';
 import 'package:tore/features/events/domain/event_public_view.dart';
 import 'package:tore/features/events/presentation/event_detail_providers.dart';
+import 'package:tore/features/events/presentation/event_interest_card.dart';
 import 'package:tore/features/events/presentation/event_hub_screen.dart';
 import 'package:tore/features/health/presentation/health_providers.dart';
+import 'package:tore/features/home/presentation/home_providers.dart';
 import 'package:tore/features/navigation/presentation/profile_screen.dart';
 import 'package:tore/shared/cache/cache_store.dart';
 import 'package:tore/tore_mvp_app.dart';
@@ -84,6 +86,8 @@ void main() {
         authSessionProvider.overrideWith((ref) => _GuestSession(ref)),
         networkStatusProvider.overrideWithValue(NetworkState.online),
         healthRepositoryProvider.overrideWithValue(FakeHealthRepository()),
+        mapTilesEnabledProvider.overrideWithValue(false),
+        liveMarketsProvider.overrideWith((ref) async => const []),
         discoveryEventsProvider(const DiscoveryQuery()).overrideWith(
           (ref) async => DiscoveryResult(
             events: [event],
@@ -92,15 +96,16 @@ void main() {
           ),
         ),
         eventDetailProvider(12).overrideWith((ref) async => detail),
+        eventInterestProvider(12).overrideWith((ref) async => null),
         eventDetailRepositoryProvider.overrideWithValue(repository),
       ],
       child: const MaterialApp(home: ToreMvpShell()),
     ));
     await tester.pump();
-    await tester.ensureVisible(find.byKey(const ValueKey('event-card-12')));
+    await tester.ensureVisible(find.byKey(const ValueKey('around-me-12')));
     await tester.pump();
     await tester.tapAt(
-        tester.getTopLeft(find.byKey(const ValueKey('event-card-12'))) +
+        tester.getTopLeft(find.byKey(const ValueKey('around-me-12'))) +
             const Offset(30, 30));
     await tester.pumpAndSettle();
     expect(find.text('Détail de la soirée'), findsOneWidget);

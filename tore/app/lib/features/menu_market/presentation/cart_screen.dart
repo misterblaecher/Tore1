@@ -14,6 +14,7 @@ import '../../../ui/components/tore_list_row.dart';
 import '../../orders/presentation/order_qr_screen.dart';
 import 'cart_state.dart';
 import 'menu_item_availability.dart';
+import '../../../shared/utils/credits_label.dart';
 
 class CartScreen extends ConsumerStatefulWidget {
   const CartScreen({
@@ -95,7 +96,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
               const Padding(
                 padding: EdgeInsets.only(bottom: 8),
                 child: ServiceLimitedBanner(
-                    message: 'Credits insuffisants pour confirmer ce panier.'),
+                    message: 'Crédits insuffisants pour confirmer ce panier.'),
               ),
             if (hasUnavailable)
               const Padding(
@@ -112,18 +113,18 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                       trailing: Text(cart.totalItems.toString())),
                   const ToreDivider(),
                   ToreListRow(
-                      title: 'Total Credits',
-                      trailing: Text('🎟️ ${cart.totalTickets} Credits')),
+                      title: 'Total',
+                      trailing: Text(creditsLabel(cart.totalTickets))),
                   if (cart.totalFeesTickets > 0) ...[
                     const ToreDivider(),
                     ToreListRow(
                         title: 'Frais estimés',
-                        trailing: Text('🎟️ ${cart.totalFeesTickets} Credits')),
+                        trailing: Text(creditsLabel(cart.totalFeesTickets))),
                   ],
                   const ToreDivider(),
                   ToreListRow(
                       title: 'Total estimé',
-                      trailing: Text('🎟️ ${cart.totalEstimatedTickets} Credits')),
+                      trailing: Text(creditsLabel(cart.totalEstimatedTickets))),
                 ],
               ),
             ),
@@ -144,7 +145,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                           title: '${line.name} ×${line.qty}',
                           subtitle: unavailable
                               ? 'Indispo'
-                              : '${line.ticketCost} Credits/unité',
+                              : '${creditsLabel(line.ticketCost)} par article',
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
@@ -259,7 +260,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
       if (data is Map && data['detail'] is Map) {
         final detail = Map<String, dynamic>.from(data['detail'] as Map);
         final reason = detail['reason']?.toString();
-        if (reason == 'insufficient_balance') return 'Pas assez de Credits.';
+        if (reason == 'insufficient_balance') return 'Pas assez de crédits.';
       }
     }
     final runtimeMessage = ErrorMapper.runtimeBlockedMessage(error);

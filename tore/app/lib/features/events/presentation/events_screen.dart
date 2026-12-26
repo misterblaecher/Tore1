@@ -6,6 +6,7 @@ import '../../../core/app_context/app_context.dart';
 import '../../../core/network/error_mapper.dart';
 import 'event_config_providers.dart';
 import '../../menu_market/presentation/menu_screen.dart';
+import '../../../shared/utils/api_date.dart';
 
 class EventsScreen extends ConsumerWidget {
   const EventsScreen({super.key, required this.barId, required this.barName});
@@ -13,16 +14,7 @@ class EventsScreen extends ConsumerWidget {
   final int barId;
   final String barName;
 
-  DateTime? _tryParseDt(dynamic v) {
-    if (v == null) return null;
-    final s = v.toString();
-    if (s.isEmpty) return null;
-    try {
-      return DateTime.parse(s);
-    } catch (_) {
-      return null;
-    }
-  }
+  DateTime? _tryParseDt(dynamic v) => parseApiDate(v);
 
   String _fmt(DateTime dt) {
     String two(int n) => n.toString().padLeft(2, '0');
