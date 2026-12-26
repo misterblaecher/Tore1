@@ -14,10 +14,11 @@ import { publicWebUrl } from "@/lib/structure-portal";
 import "@/styles/forum.css";
 import { parseApiDate, toLocalInput } from "@/lib/api-date";
 import StructureAnnouncements from "@/components/StructureAnnouncements";
+import StructurePublication from "@/components/StructurePublication";
 
 type EventItem = { id: number; name: string; startsAt?: string | null; endsAt?: string | null; venue?: string | null; city?: string | null; description?: string | null; publicationStatus?: string; visibility?: string };
 type Member = { id: number; userId: string; displayName: string; email?: string | null; avatarUrl?: string | null; role: string; status: string; mandateLabel?: string | null; startsAt?: string | null; endsAt?: string | null };
-type Dashboard = { structure: { id: number; name: string; slug: string; type: string; description?: string | null; city?: string | null }; membership: Member; permissions: string[]; stats: { memberCount: number; eventCount: number; discussionCount: number; documentCount: number; albumCount: number }; upcomingEvents: EventItem[]; recentPosts: Discussion[]; recentDocuments: DocumentItem[]; latestEventStats: Stats; visibility: Record<string, string> };
+type Dashboard = { published?: boolean; structure: { id: number; name: string; slug: string; type: string; description?: string | null; city?: string | null }; membership: Member; permissions: string[]; stats: { memberCount: number; eventCount: number; discussionCount: number; documentCount: number; albumCount: number }; upcomingEvents: EventItem[]; recentPosts: Discussion[]; recentDocuments: DocumentItem[]; latestEventStats: Stats; visibility: Record<string, string> };
 type Discussion = { id: number; title: string; body: string; authorName?: string; channelName?: string; createdAt?: string | null; pinned?: boolean };
 type DocumentItem = { id: number; title: string; description?: string | null; fileUrl: string; folder?: string | null; tags: string[]; visibility: string; createdAt?: string | null };
 type Album = { id: number; title: string; description?: string | null; coverUrl?: string | null; visibility: string; status: string; media?: { id: number; url: string; caption?: string | null }[] };
@@ -42,7 +43,10 @@ export default function ForumStructurePage() {
       .then((data) => { if (active) setDashboard(data); })
       .catch((reason: unknown) => { if (active) setError(reason instanceof ApiError && reason.status === 403 ? "Votre compte ne dispose pas d’un accès actif à cette structure." : "Impossible de charger cet espace."); })
       .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
+    // Après une publication ou un changement d'identité, sans repasser par l'écran de chargement.
+    const reload = () => { void apiFetch<Dashboard>(`/forum/structures/${encodeURIComponent(slug)}/dashboard`).then((data) => { if (active) setDashboard(data); }).catch(() => undefined); };
+    window.addEventListener("tore:structure-updated", reload);
+    return () => { active = false; window.removeEventListener("tore:structure-updated", reload); };
   }, [slug]);
 
   if (loading) return <main className="forum-main"><div className="forum-empty">Chargement de l’espace structure…</div></main>;
@@ -78,7 +82,7 @@ function Section({ section, slug, dashboard, canManage }: { section: string; slu
     case "archives": return <Archives slug={slug} />;
     case "planning": return <PlanningSection slug={slug} canManage={allowed("planning.manage")} />;
     case "folklore": return <StructurePages slug={slug} canManage={allowed("page.manage")} />;
-    case "visibility": return <Visibility slug={slug} canManage={allowed("visibility.manage")} />;
+    case "visibility": return <><StructurePublication slug={slug} canPublish={allowed("structure.publish")} onChange={() => window.dispatchEvent(new Event("tore:structure-updated"))} /><Visibility key={String(dashboard.published)} slug={slug} canManage={allowed("visibility.manage")} /></>;
     case "settings": return <StructurePortalSettings slug={slug} canManage={canManage} />;
     case "audit": return <Audit slug={slug} />;
     default: return <DashboardView slug={slug} dashboard={dashboard} canManage={canManage} />;
@@ -103,8 +107,10 @@ function DashboardView({ slug, dashboard, canManage }: { slug: string; dashboard
   return <div className="forum-dashboard">
     <section className="forum-dashboard__welcome">
       <div><span className="forum-eyebrow">Tableau de bord de la structure</span><h1>Bonjour, le comité.</h1><p>Voici ce qui se passe dans votre structure.</p></div>
-      <div className="forum-dashboard__status"><span><i /> Structure active</span><span><Globe2 size={14} /> Page publique {dashboard.visibility.page === "PUBLIC" ? "publiée" : "configurée"}</span></div>
+      <div className="forum-dashboard__status"><span><i /> Structure active</span><span><Globe2 size={14} /> Page publique {dashboard.published ? "publiée" : "non publiée"}</span></div>
     </section>
+
+    {dashboard.published === false ? <StructurePublication slug={slug} canPublish={dashboard.permissions.includes("structure.publish")} hideWhenPublished onChange={() => window.dispatchEvent(new Event("tore:structure-updated"))} /> : null}
 
     <section className="forum-dashboard-grid forum-dashboard-grid--hero">
       <DashboardCard className="forum-dashboard-card--event" icon={<CalendarDays size={17} />} title="Prochain événement" action={<Link to={`/forum/structures/${slug}/events`}>Voir tous <ArrowUpRight size={13} /></Link>}>
@@ -134,7 +140,7 @@ function DashboardView({ slug, dashboard, canManage }: { slug: string; dashboard
 
     <section className="forum-dashboard-grid forum-dashboard-grid--three">
       <DashboardCard icon={<Globe2 size={17} />} title="Votre page publique" action={<Link to={`/forum/structures/${slug}`}>Aperçu <ArrowUpRight size={13} /></Link>}>
-        <div className="forum-dashboard-public"><div className="forum-dashboard-public__placeholder"><Globe2 size={28} /></div><div><strong>{dashboard.structure.name}</strong><p>{dashboard.structure.city || "Belgique"}</p><span className="forum-dashboard-public__status"><i /> {dashboard.visibility.page === "PUBLIC" ? "Visible publiquement" : "Visibilité à configurer"}</span></div></div><Link className="forum-button forum-button--ghost forum-dashboard-full-button" to={`/forum/structures/${slug}/visibility`}>Modifier la visibilité</Link>
+        <div className="forum-dashboard-public"><div className="forum-dashboard-public__placeholder"><Globe2 size={28} /></div><div><strong>{dashboard.structure.name}</strong><p>{dashboard.structure.city || "Belgique"}</p><span className="forum-dashboard-public__status"><i /> {dashboard.published ? "Visible publiquement" : "Pas encore publiée"}</span></div></div><Link className="forum-button forum-button--ghost forum-dashboard-full-button" to={`/forum/structures/${slug}/visibility`}>Modifier la visibilité</Link>
       </DashboardCard>
       <DashboardCard icon={<Archive size={17} />} title="Mémoire de la structure" action={<Link to={`/forum/structures/${slug}/archives`}>Voir les archives <ArrowUpRight size={13} /></Link>}>
         <div className="forum-dashboard-memory">{[["Albums", dashboard.stats.albumCount, "albums"], ["Événements", dashboard.stats.eventCount, "events"], ["Documents", dashboard.stats.documentCount, "documents"], ["Discussions", dashboard.stats.discussionCount, "discussions"]].map(([label, value, to]) => <Link key={label} to={`/forum/structures/${slug}/${to}`}><span>{label}</span><strong>{value}</strong><ChevronRight size={13} /></Link>)}</div>
