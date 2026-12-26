@@ -54,7 +54,7 @@ export default function ForumEventCreatePage() {
     <div className="forum-main__head"><div><h1>Votre soirée</h1><p>Cliquez sur un texte pour le modifier.</p></div></div>
     <StructurePublication slug={slug} canPublish hideWhenPublished />
     <form noValidate onSubmit={(event: FormEvent) => { event.preventDefault(); void finish("publish"); }}>
-      <EventPageForm value={draft} onChange={(next) => { setError(null); setDraft(next); }} organizer={workspace?.name ?? "votre structure"} poster={poster} onPoster={setPoster} disabled={Boolean(busy)} />
+      <EventPageForm structure={slug} value={draft} onChange={(next) => { setError(null); setDraft(next); }} organizer={workspace?.name ?? "votre structure"} poster={poster} onPoster={setPoster} disabled={Boolean(busy)} />
       <div className="forum-savebar">{error ? <span className="forum-danger" role="alert">{error}</span> : <span className="forum-muted">Publier rend la soirée visible par tous, sur le Forum et dans l’app.</span>}
         <div className="forum-inline"><button type="button" className="forum-button forum-button--ghost" disabled={Boolean(busy)} onClick={() => void finish("draft")}>{busy === "draft" ? "Enregistrement…" : "Garder en brouillon"}</button>
           <button type="submit" className="forum-button forum-button--primary" disabled={Boolean(busy)}>{busy === "publish" ? "Publication…" : "Publier la soirée"}</button></div></div>

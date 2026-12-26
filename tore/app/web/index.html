@@ -29,10 +29,10 @@
     #tore-splash {
       position: fixed; inset: 0; display: flex; flex-direction: column;
       align-items: center; justify-content: center; gap: 22px;
-      background: radial-gradient(circle at 50% 35%, #2a0710 0%, #070708 60%);
+      background: #070708;
       transition: opacity .3s ease;
     }
-    #tore-splash img { width: 132px; height: 132px; border-radius: 30px; }
+    #tore-splash img { width: 144px; height: 144px; }
     #tore-splash .bar {
       width: 120px; height: 3px; border-radius: 3px; overflow: hidden;
       background: #1b1b1e;
@@ -46,7 +46,8 @@
 </head>
 <body>
   <div id="tore-splash" aria-label="Chargement de TORÈ">
-    <img src="icons/Icon-192.png" alt="TORÈ">
+    <!-- Même fichier que BrandLogo dans l'app : un seul logo au chargement. -->
+    <img src="assets/assets/branding/logo_fire.png" alt="TORÈ">
     <div class="bar"></div>
   </div>
   <script>

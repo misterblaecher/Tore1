@@ -15,12 +15,12 @@ import '../../safety/presentation/location_share_card.dart';
 import 'home_providers.dart';
 import 'map_points.dart';
 
-const _liegeCenter = LatLng(50.6412, 5.5718);
+const liegeCenter = LatLng(50.6412, 5.5718);
 const _minZoom = 5.0;
 const _maxZoom = 18.0;
 
 /// Assombrit les tuiles OpenStreetMap pour coller à la DA (gris inversés).
-const _darkTiles = ColorFilter.matrix(<double>[
+const darkMapTiles = ColorFilter.matrix(<double>[
   -0.2126, -0.7152, -0.0722, 0, 255, //
   -0.2126, -0.7152, -0.0722, 0, 255, //
   -0.2126, -0.7152, -0.0722, 0, 255, //
@@ -72,7 +72,7 @@ class _SoireesMapState extends ConsumerState<SoireesMap> {
       final point = _point(event.lat, event.lng);
       if (point != null) return point;
     }
-    return _liegeCenter;
+    return liegeCenter;
   }
 
   @override
@@ -185,7 +185,7 @@ class _SoireesMapState extends ConsumerState<SoireesMap> {
             urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
             userAgentPackageName: 'be.tore.app',
             tileBuilder: (_, tile, __) =>
-                ColorFiltered(colorFilter: _darkTiles, child: tile),
+                ColorFiltered(colorFilter: darkMapTiles, child: tile),
           ),
         MarkerLayer(markers: markers),
         // Mention obligatoire (licence ODbL d'OpenStreetMap).

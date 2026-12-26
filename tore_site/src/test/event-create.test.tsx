@@ -17,11 +17,15 @@ function openWizard() {
   fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2099-07-10" } });
 }
 
+// Leaflet a besoin d’une vraie mise en page : la carte est testée dans le navigateur.
+vi.mock("@/components/forum/VenueMap", () => ({ default: () => null }));
+
 describe("création d’une soirée", () => {
   beforeEach(() => {
     calls = []; publishStatus = 200; vi.stubGlobal("scrollTo", vi.fn());
     vi.spyOn(global, "fetch").mockImplementation(async (input, init) => {
       const url = String(input); const method = init?.method ?? "GET";
+      if (url.includes("/venues")) return json({ items: [] });
       if (url.includes("/lifecycle")) return json({ lifecycle: "ACTIVE", published: true });
       const body = JSON.parse(String(init?.body ?? "{}")); calls.push({ method, url, body });
       if (body.publication_status === "PUBLISHED" && publishStatus !== 200) return json({ detail: "Publication impossible : test." }, publishStatus);

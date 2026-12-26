@@ -5,6 +5,7 @@ import '../../../core/auth/providers.dart';
 import '../../../ui/app_design_system.dart';
 import '../../../tore_mvp_app.dart';
 import 'email_auth_screen.dart';
+import '../../../ui/da/brand_logo.dart';
 
 class AuthGateScreen extends ConsumerStatefulWidget {
   const AuthGateScreen({super.key});
@@ -50,10 +51,7 @@ class _AuthGateScreenState extends ConsumerState<AuthGateScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const Spacer(),
-                Image.asset('assets/branding/logo_minimal.png',
-                    height: 70,
-                    errorBuilder: (_, __, ___) => const Icon(Icons.bolt,
-                        size: 52, color: AppColors.accentGold)),
+                const BrandLogo(size: 120),
                 const SizedBox(height: 18),
                 const Text('TORÈ',
                     textAlign: TextAlign.center,

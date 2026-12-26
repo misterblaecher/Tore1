@@ -157,12 +157,12 @@ export default function LoginPage({ context = "site" }: LoginPageProps) {
   }
 
   return (
-    <div className={isForum ? "min-h-screen bg-[#080809] text-foreground" : "min-h-screen bg-background text-foreground"}>
+    <div className={isForum ? "min-h-screen bg-[#070708] text-foreground" : "min-h-screen bg-background text-foreground"}>
       {!isForum ? <Header /> : null}
       <main className={isForum ? "forum-auth-page" : "pt-28 pb-20 section-ember-texture"}>
         <div className="container">
           <div className="mx-auto grid max-w-5xl gap-6 lg:grid-cols-[1.1fr_0.9fr]">
-            <section className={isForum ? "forum-auth-card" : "rounded-2xl border border-accent/30 bg-[linear-gradient(145deg,rgba(255,179,71,0.08),rgba(11,11,11,0.94))] p-7 md:p-9 metal-edge-card"}>
+            <section className={isForum ? "forum-auth-card" : "rounded-2xl border border-accent/30 bg-[linear-gradient(145deg,rgba(226,172,78,0.08),rgba(11,11,11,0.94))] p-7 md:p-9 metal-edge-card"}>
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-accent">{isForum ? "TORÈ / Forum" : "Compte TORÈ"}</p>
               <h1 className="mt-3 text-3xl md:text-4xl font-semibold tracking-tight">{isForum ? "Créer ton accès au Forum" : "Creer ton acces web et forum"}</h1>
               <p className="mt-3 max-w-xl text-sm md:text-base text-muted-foreground leading-relaxed">

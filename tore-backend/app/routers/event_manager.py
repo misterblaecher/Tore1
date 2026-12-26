@@ -43,6 +43,9 @@ class EventManagerCreateIn(BaseModel):
     ends_at: datetime
     venue: Optional[str] = Field(default=None, max_length=255)
     city: Optional[str] = Field(default=None, max_length=120)
+    address: Optional[str] = Field(default=None, max_length=255)
+    lat: Optional[float] = Field(default=None, ge=-90, le=90)
+    lng: Optional[float] = Field(default=None, ge=-180, le=180)
     capacity: Optional[int] = Field(default=None, ge=1, le=1_000_000)
     entry_price_cents: int = Field(default=0, ge=0, le=1_000_000)
     tariffs: list[TariffIn] = Field(default_factory=list, max_length=50)
@@ -61,6 +64,9 @@ class EventManagerPatchIn(BaseModel):
     ends_at: Optional[datetime] = None
     venue: Optional[str] = Field(default=None, max_length=255)
     city: Optional[str] = Field(default=None, max_length=120)
+    address: Optional[str] = Field(default=None, max_length=255)
+    lat: Optional[float] = Field(default=None, ge=-90, le=90)
+    lng: Optional[float] = Field(default=None, ge=-180, le=180)
     capacity: Optional[int] = Field(default=None, ge=1, le=1_000_000)
     entry_price_cents: Optional[int] = Field(default=None, ge=0, le=1_000_000)
     tariffs: Optional[list[TariffIn]] = Field(default=None, max_length=50)
@@ -108,6 +114,12 @@ class StaffInviteIn(BaseModel):
     target_user_id: str = Field(min_length=1, max_length=120)
     role: Literal["ENTRY", "HELPER", "MANAGER", "BAR"] = "HELPER"
     expires_in_hours: int = Field(default=12, ge=1, le=168)
+
+
+def _check_position(payload: BaseModel) -> None:
+    # Une position sans son autre moitié ferait disparaître la soirée de la carte.
+    if ("lat" in payload.model_fields_set) != ("lng" in payload.model_fields_set) or (payload.lat is None) != (payload.lng is None):
+        raise HTTPException(422, detail={"reason": "INCOMPLETE_EVENT_POSITION"})
 
 
 def _naive(value: datetime) -> datetime:
@@ -169,7 +181,7 @@ def _payload(db: Session, event: Event, link: EventStructure, member, resources:
     return {
         "id": event.id, "name": event.name, "description": event.public_description,
         "startsAt": event.starts_at.isoformat() if event.starts_at else None, "endsAt": event.ends_at.isoformat() if event.ends_at else None,
-        "venue": event.venue, "city": event.city, "capacity": event.capacity, "entryPriceCents": event.entry_price_cents,
+        "venue": event.venue, "address": event.address, "city": event.city, "lat": event.lat, "lng": event.lng, "capacity": event.capacity, "entryPriceCents": event.entry_price_cents,
         "tariffs": list(settings.pricing_json or []), "bannerUrl": event.banner_url, "theme": settings.page_theme,
         "banner": ({"fileId": banner.id, "name": banner.original_name, "mime": banner.mime_type, "size": banner.size_bytes, "visibility": banner.visibility, "structureId": banner.organization_id} if banner and banner.deleted_at is None else None),
         "modulesOn": dict(event.modules_on or {}), "visibility": (event.visibility or "PRIVATE").upper(),
@@ -215,9 +227,10 @@ def list_managed_events(slug: str, user: AppUser = Depends(get_current_user), db
 def create_managed_event(slug: str, payload: EventManagerCreateIn, user: AppUser = Depends(get_current_user), db: Session = Depends(get_db)):
     org = _structure_or_404(db, slug); member = require_capability(db, org.id, user, "event.create")
     if payload.publication_status == "PUBLISHED": require_capability(db, org.id, user, "event.publish")
+    _check_position(payload)
     start, end = _naive(payload.starts_at), _naive(payload.ends_at)
     if end <= start: raise HTTPException(400, detail={"reason": "INVALID_EVENT_DATES"})
-    event = Event(host_type="orga", host_id=str(org.id), host_display_name=org.name, name=payload.name.strip(), public_description=payload.description, starts_at=start, ends_at=end, venue=payload.venue, city=payload.city or org.city, capacity=payload.capacity, entry_price_cents=payload.entry_price_cents, modules_on=dict(payload.modules_on), visibility=payload.visibility, publication_status=payload.publication_status, event_state="DRAFT", created_by=f"app:{user.id}", last_state_updated_at=now_utc(), last_updated_at=now_utc())
+    event = Event(host_type="orga", host_id=str(org.id), host_display_name=org.name, name=payload.name.strip(), public_description=payload.description, starts_at=start, ends_at=end, venue=payload.venue, city=payload.city or org.city, address=payload.address, lat=payload.lat, lng=payload.lng, capacity=payload.capacity, entry_price_cents=payload.entry_price_cents, modules_on=dict(payload.modules_on), visibility=payload.visibility, publication_status=payload.publication_status, event_state="DRAFT", created_by=f"app:{user.id}", last_state_updated_at=now_utc(), last_updated_at=now_utc())
     db.add(event); db.flush(); link = ensure_owner_relation(db, event, created_by_user_id=user.id); settings = _settings(db, event.id)
     settings.pricing_json = [row.model_dump() for row in payload.tariffs]; settings.page_theme = payload.theme; settings.updated_by_user_id = user.id
     if payload.banner_file_id: _set_banner(db, event, settings, payload.banner_file_id, payload.banner_url, {org.id})
@@ -242,6 +255,7 @@ def get_managed_event(slug: str, event_id: int, user: AppUser = Depends(get_curr
 @router.patch("/structures/{slug}/event-manager/{event_id}")
 def patch_managed_event(slug: str, event_id: int, payload: EventManagerPatchIn, user: AppUser = Depends(get_current_user), db: Session = Depends(get_db)):
     org = _structure_or_404(db, slug); event, link, member = require_structure_event_relation(db, organization_id=org.id, event_id=event_id, user=user, permission="read"); data = payload.model_dump(exclude_unset=True)
+    _check_position(payload)
     # A stale editor can still submit its initial PRIVATE value after the event
     # was published elsewhere. Do not let an ordinary save silently unpublish it.
     if event.visibility == "PUBLIC" and data.get("visibility") == "PRIVATE" and "publication_status" not in data:
@@ -257,7 +271,7 @@ def patch_managed_event(slug: str, event_id: int, payload: EventManagerPatchIn, 
                     "Elle doit être ACTIVE avant de rendre cet événement public. "
                     "Si elle est en préparation (SETUP), publiez d’abord la structure."
                 ))
-    mapping = {"name": "name", "description": "public_description", "venue": "venue", "city": "city", "capacity": "capacity", "entry_price_cents": "entry_price_cents", "modules_on": "modules_on", "visibility": "visibility", "publication_status": "publication_status"}
+    mapping = {"name": "name", "description": "public_description", "venue": "venue", "city": "city", "address": "address", "lat": "lat", "lng": "lng", "capacity": "capacity", "entry_price_cents": "entry_price_cents", "modules_on": "modules_on", "visibility": "visibility", "publication_status": "publication_status"}
     for key, attr in mapping.items():
         if key in data: setattr(event, attr, data[key].strip() if key == "name" and data[key] else data[key])
     # Publication is an atomic public-facing transition. This also protects older

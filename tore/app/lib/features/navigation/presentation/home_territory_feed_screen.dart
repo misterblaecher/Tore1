@@ -8,6 +8,7 @@ import '../../../state.dart';
 import '../../../shared/widgets/ui_fallbacks.dart';
 import '../../../ui/app_design_system.dart';
 import '../../../core/auth/providers.dart';
+import '../../../ui/da/brand_logo.dart';
 
 const _territoryFeedCacheKey = 'territory_feed_cache_v1';
 const bool kTrendingEnabled = true;
@@ -191,13 +192,7 @@ class _HomeTerritoryFeedScreenState
               children: [
                 Row(
                   children: [
-                    Image.asset(
-                      'assets/branding/logo_minimal.png',
-                      width: 30,
-                      height: 30,
-                      errorBuilder: (_, __, ___) =>
-                          const Icon(Icons.local_fire_department_outlined),
-                    ),
+                    const BrandLogo(size: 30),
                     const SizedBox(width: 10),
                     const Expanded(
                       child: Column(
