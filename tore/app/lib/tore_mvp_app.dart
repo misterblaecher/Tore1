@@ -35,6 +35,7 @@ import 'theme/da.dart';
 import 'theme/tore_theme.dart';
 import 'shared/widgets/network_banner.dart';
 import 'shared/widgets/require_auth_sheet.dart';
+import 'ui/da/brand_logo.dart';
 
 class ToreMvpApp extends ConsumerWidget {
   const ToreMvpApp({super.key});
@@ -395,24 +396,28 @@ class _QrDeepLinkGateState extends ConsumerState<_QrDeepLinkGate> {
   }
 }
 
+/// Suite exacte de l'écran de chargement de `web/index.html` : même logo, même
+/// taille et même barre, pour ne voir qu'un seul chargement.
 class _BrandLoadingScreen extends StatelessWidget {
   const _BrandLoadingScreen();
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => const Scaffold(
+        backgroundColor: DaColors.bg,
         body: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Image.asset(
-                'assets/branding/logo_minimal.png',
-                width: 96,
-                height: 96,
-                fit: BoxFit.contain,
-                errorBuilder: (_, __, ___) => const Icon(Icons.bolt, size: 64),
+              BrandLogo(size: 144),
+              SizedBox(height: 22),
+              SizedBox(
+                width: 120,
+                child: LinearProgressIndicator(
+                  minHeight: 3,
+                  color: DaColors.red,
+                  backgroundColor: DaColors.surfaceHigh,
+                ),
               ),
-              const SizedBox(height: 18),
-              const CircularProgressIndicator(),
             ],
           ),
         ),

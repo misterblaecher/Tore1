@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/auth/providers.dart';
 import '../../../shared/widgets/network_banner.dart';
 import 'email_auth_screen.dart';
+import '../../../ui/da/brand_logo.dart';
 
 class WelcomeScreen extends ConsumerStatefulWidget {
   const WelcomeScreen({super.key});
@@ -55,15 +56,20 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
           children: [
             const ToreNetworkBanner(),
             Expanded(
-              child: Padding(
+              child: Container(
+                constraints: const BoxConstraints(maxWidth: 440),
                 padding: const EdgeInsets.all(20),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     const Spacer(),
-                    Text('TORÈ',
-                        style: Theme.of(context).textTheme.headlineMedium,
-                        textAlign: TextAlign.center),
+                    const Flexible(
+                      flex: 4,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: BrandLogo(size: 200),
+                      ),
+                    ),
                     const SizedBox(height: 12),
                     const Text('Choisis une méthode de connexion.',
                         textAlign: TextAlign.center),

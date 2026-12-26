@@ -152,7 +152,7 @@ const JoinPage = () => {
 
         <section id="account" className="py-16 md:py-24 border-b border-border/50 bg-card/20 section-ember-texture">
           <div className="container">
-            <div className="max-w-4xl rounded-2xl border border-accent/25 bg-[linear-gradient(145deg,rgba(255,179,71,0.06),rgba(11,11,11,0.92))] p-8 md:p-10 metal-edge-card space-y-5">
+            <div className="max-w-4xl rounded-2xl border border-accent/25 bg-[linear-gradient(145deg,rgba(226,172,78,0.06),rgba(11,11,11,0.92))] p-8 md:p-10 metal-edge-card space-y-5">
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-accent">Compte unique</p>
               <h2 className="text-2xl md:text-4xl font-semibold tracking-tight">Un compte pour tout TORÈ</h2>
               <p className="text-muted-foreground">

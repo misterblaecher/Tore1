@@ -24,6 +24,7 @@ import 'package:tore/ui/components/components.dart'
 import 'package:tore/shared/utils/write_gate.dart';
 import 'package:tore/ui/app_design_system.dart' as ds;
 import 'package:tore/features/navigation/presentation/soiree_ops_screen.dart';
+import '../../../ui/da/brand_logo.dart';
 
 class HomeHubScreen extends ConsumerWidget {
   const HomeHubScreen({super.key});
@@ -73,13 +74,7 @@ class HomeHubScreen extends ConsumerWidget {
       appBar: AppBar(
         title: Row(
           children: [
-            Image.asset(
-              'assets/branding/logo_minimal.png',
-              width: 22,
-              height: 22,
-              errorBuilder: (_, __, ___) => const Text('TORÈ',
-                  style: TextStyle(fontWeight: FontWeight.w700)),
-            ),
+            const BrandLogo(size: 30),
             const SizedBox(width: 8),
             const Text('Home Hub'),
           ],
