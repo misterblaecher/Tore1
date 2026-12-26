@@ -186,9 +186,16 @@ class LevelCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text('Niveau ${data['level'] ?? 1}',
-                  style: DaText.metric.copyWith(color: DaColors.goldBright)),
-              const Spacer(),
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text('Niveau ${data['level'] ?? 1}',
+                      style:
+                          DaText.metric.copyWith(color: DaColors.goldBright)),
+                ),
+              ),
+              const SizedBox(width: 12),
               Text('$xp XP', style: DaText.cardTitle),
             ],
           ),

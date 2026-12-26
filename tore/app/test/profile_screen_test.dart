@@ -75,7 +75,7 @@ void main() {
 
     expect(find.text('Alice'), findsOneWidget);
     expect(find.text('Cercle réel'), findsOneWidget);
-    expect(find.textContaining('BUREAU'), findsOneWidget);
+    expect(find.textContaining('Bureau'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Rôles et accès'), 300,
         scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
