@@ -17,10 +17,12 @@ void main() {
 
     final controller = DisplaySettingsController();
     addTearDown(controller.dispose);
+    var current = const DisplaySettings();
+    controller.addListener((settings) => current = settings);
     await tester.pump();
     await tester.pump();
-    expect(controller.debugState.reduceMotion, isTrue);
-    expect(controller.debugState.highContrast, isFalse);
+    expect(current.reduceMotion, isTrue);
+    expect(current.highContrast, isFalse);
   });
 
   testWidgets('changer le contraste conserve la page ouverte', (tester) async {

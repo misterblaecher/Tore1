@@ -100,7 +100,8 @@ class RewardsScreen extends ConsumerWidget {
         data: (data) => RefreshIndicator(
           onRefresh: () async {
             ref.invalidate(perksProvider);
-            await ref.refresh(rewardsProvider.future);
+            ref.invalidate(rewardsProvider);
+            await ref.read(rewardsProvider.future);
           },
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
