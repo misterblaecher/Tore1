@@ -40,7 +40,7 @@ def test_empty_database_upgrades_to_single_head(tmp_path, monkeypatch):
 
     command.upgrade(config, "head")
 
-    assert _version(database) == _head(config) == "0032_committee_structure_link"
+    assert _version(database) == _head(config) == "0033_event_page_theme"
 
 
 def test_0024_upgrades_to_head(tmp_path, monkeypatch):

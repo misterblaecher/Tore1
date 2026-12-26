@@ -98,7 +98,7 @@ def test_postgres_fresh_database_upgrades_to_head():
     with _temporary_database("fresh") as url:
         config = _upgrade(url, "head")
         head = ScriptDirectory.from_config(config).get_current_head()
-        assert _version(url) == head == "0032_committee_structure_link"
+        assert _version(url) == head == "0033_event_page_theme"
         _assert_orm_parity(url)
 
 
@@ -138,5 +138,5 @@ def test_postgres_n_minus_one_upgrade_preserves_schema_parity():
 
         command.upgrade(config, "head")
 
-        assert _version(url) == "0032_committee_structure_link"
+        assert _version(url) == "0033_event_page_theme"
         _assert_orm_parity(url)
