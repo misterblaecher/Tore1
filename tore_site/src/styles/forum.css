@@ -127,6 +127,9 @@
 .forum-row select option { background: #151416; color: #f2eee7; }
 .forum-form textarea { min-height: 100px; resize: vertical; }
 .forum-form input:focus, .forum-form textarea:focus, .forum-form select:focus { border-color: #f4c430; }
+/* Les cases à cocher ne prennent pas le format pleine largeur des champs texte. */
+.forum-form input:is([type="checkbox"], [type="radio"]) { flex: none; width: 18px; height: 18px; min-height: 0; margin: 0; padding: 0; accent-color: #f4c430; }
+.forum-form label:has(> input:is([type="checkbox"], [type="radio"])) { display: flex; align-items: center; gap: 8px; }
 .forum-form__actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .forum-inline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .forum-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 18px; }
