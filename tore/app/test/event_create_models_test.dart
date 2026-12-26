@@ -80,6 +80,29 @@ void main() {
     expect(payload['modulesOn'], {'entry': true});
   });
 
+  test('payload carries the venue position used by the map', () {
+    final start = DateTime.utc(2026, 10, 3, 20);
+    final payload = buildEventCreatePayload(
+      name: 'After',
+      start: start,
+      end: start.add(const Duration(hours: 2)),
+      visibility: 'PUBLIC',
+      hostType: 'user',
+      venueName: 'Embuscade',
+      venueAddress: 'Rue d’Amay 4',
+      venueLat: 50.641162,
+      venueLng: 5.569761,
+      venueCity: 'Liège',
+      modulesOn: const {},
+      isFree: true,
+      price: '',
+      description: '',
+    );
+    expect(payload['venue']['lat'], 50.641162);
+    expect(payload['venue']['lng'], 5.569761);
+    expect(payload['city'], 'Liège');
+  });
+
   test('critical event creation validations', () {
     final start = DateTime.utc(2026, 10, 3, 20);
     String? validate({

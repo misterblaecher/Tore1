@@ -11,6 +11,7 @@ import '../../../state.dart';
 import '../../../ui/components/components.dart';
 import '../domain/event_create_models.dart';
 import 'event_hub_screen.dart';
+import 'venue_picker_screen.dart';
 
 (String hostType, String? hostId) resolveCreateEventHostPrefill({
   Map<String, dynamic>? prefillOrga,
@@ -50,6 +51,9 @@ class _CreateEventWizardScreenState
   final _name = TextEditingController();
   final _venueName = TextEditingController();
   final _venueAddress = TextEditingController();
+  double? _venueLat;
+  double? _venueLng;
+  String? _venueCity;
   final _description = TextEditingController();
   final _price = TextEditingController();
   DateTime _start = DateTime.now().add(const Duration(hours: 2));
@@ -155,6 +159,9 @@ class _CreateEventWizardScreenState
           hostId: _hostId,
           venueName: _venueName.text,
           venueAddress: _venueAddress.text,
+          venueLat: _venueLat,
+          venueLng: _venueLng,
+          venueCity: _venueCity,
           modulesOn: _modulesOn,
           isFree: _isFree,
           price: _price.text,
@@ -352,12 +359,49 @@ class _CreateEventWizardScreenState
     ),
   );
 
+  Future<void> _pickVenue() async {
+    final picked = await Navigator.of(context).push<PickedVenue>(
+      MaterialPageRoute(
+        builder: (_) => VenuePickerScreen(
+          structure: _hostType == 'orga' ? _hostId : null,
+          initial: PickedVenue(
+            name: _venueName.text,
+            address: _venueAddress.text,
+            city: _venueCity,
+            lat: _venueLat,
+            lng: _venueLng,
+          ),
+        ),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _venueName.text = picked.name;
+      _venueAddress.text = picked.address;
+      _venueCity = picked.city;
+      _venueLat = picked.lat;
+      _venueLng = picked.lng;
+    });
+  }
+
   Widget _stepInfos() => ToreCard(
     child: Column(
       children: [
         TextField(
           controller: _name,
           decoration: const InputDecoration(labelText: 'Nom event'),
+        ),
+        ListTile(
+          key: const ValueKey('pick-venue'),
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Choisir le lieu sur la carte'),
+          subtitle: Text(
+            _venueLat == null
+                ? 'Sans position, la soirée n’apparaît pas sur la carte.'
+                : 'Position enregistrée',
+          ),
+          trailing: const Icon(Icons.map_outlined),
+          onTap: _pickVenue,
         ),
         TextField(
           controller: _venueName,

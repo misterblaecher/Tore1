@@ -1,7 +1,7 @@
 import { toLocalInput } from "@/lib/api-date";
 import { modulesFrom } from "@/lib/event-manager";
 
-export type EventDraft = { theme: string; name: string; date: string; startTime: string; endTime: string; endDate: string; venue: string; city: string; description: string; price: string; capacity: string; modules: Record<string, boolean> };
+export type EventDraft = { theme: string; name: string; date: string; startTime: string; endTime: string; endDate: string; venue: string; address: string; city: string; lat: number | null; lng: number | null; description: string; price: string; capacity: string; modules: Record<string, boolean> };
 export type EventTemplate = { theme: string; label: string; about: string; name: string; startTime: string; endTime: string; description: string; modules: string[] };
 
 export const EVENT_TEMPLATES: EventTemplate[] = [
@@ -20,15 +20,15 @@ export const BLANK_TEMPLATE: EventTemplate = { theme: "classique", label: "Page 
 
 export function draftFromTemplate(template: EventTemplate, city = ""): EventDraft {
   const { theme, name, startTime, endTime, description, modules } = template;
-  return { theme, name, startTime, endTime, description, modules: modulesFrom(modules), date: "", endDate: "", venue: "", city, price: "", capacity: "" };
+  return { theme, name, startTime, endTime, description, modules: modulesFrom(modules), date: "", endDate: "", venue: "", address: "", city, lat: null, lng: null, price: "", capacity: "" };
 }
 
-type SavedEvent = { name: string; description?: string | null; startsAt?: string | null; endsAt?: string | null; venue?: string | null; city?: string | null; capacity?: number | null; entryPriceCents: number; modulesOn: Record<string, boolean>; theme?: string | null };
+type SavedEvent = { name: string; description?: string | null; startsAt?: string | null; endsAt?: string | null; venue?: string | null; address?: string | null; city?: string | null; lat?: number | null; lng?: number | null; capacity?: number | null; entryPriceCents: number; modulesOn: Record<string, boolean>; theme?: string | null };
 export function draftFromEvent(event: SavedEvent): EventDraft {
   const [date = "", startTime = ""] = toLocalInput(event.startsAt).split("T");
   const [lastDay = "", endTime = ""] = toLocalInput(event.endsAt).split("T");
   const sameNight = date && eventDates(date, startTime, endTime).end.getTime() === new Date(`${lastDay}T${endTime}`).getTime();
-  return { theme: event.theme || "classique", name: event.name, date, startTime, endTime, endDate: sameNight ? "" : lastDay, venue: event.venue || "", city: event.city || "", description: event.description || "", price: event.entryPriceCents ? String(event.entryPriceCents / 100) : "", capacity: event.capacity?.toString() || "", modules: event.modulesOn || {} };
+  return { theme: event.theme || "classique", name: event.name, date, startTime, endTime, endDate: sameNight ? "" : lastDay, venue: event.venue || "", address: event.address || "", city: event.city || "", lat: event.lat ?? null, lng: event.lng ?? null, description: event.description || "", price: event.entryPriceCents ? String(event.entryPriceCents / 100) : "", capacity: event.capacity?.toString() || "", modules: event.modulesOn || {} };
 }
 
 /** Une heure de fin plus petite que l'heure de début veut dire « le lendemain ». */
@@ -43,7 +43,7 @@ export function draftBody(draft: EventDraft) {
   const { start, end } = eventDates(draft.date, draft.startTime, draft.endTime, draft.endDate);
   return {
     name: draft.name.trim(), description: draft.description.trim() || null, starts_at: start.toISOString(), ends_at: end.toISOString(),
-    venue: draft.venue.trim() || null, city: draft.city.trim() || null, capacity: draft.capacity ? Number(draft.capacity) : null,
+    venue: draft.venue.trim() || null, address: draft.address.trim() || null, city: draft.city.trim() || null, lat: draft.lat, lng: draft.lng, capacity: draft.capacity ? Number(draft.capacity) : null,
     entry_price_cents: Math.round(Number(draft.price || 0) * 100), modules_on: draft.modules, theme: draft.theme,
   };
 }

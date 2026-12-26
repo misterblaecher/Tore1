@@ -237,3 +237,23 @@ def test_event_banner_uploaded_on_forum_is_public_only_once_published():
     page = client.get(f"/forum/events/bal-{event['id']}").json()
     assert page["coverUrl"] == url
     assert page["theme"] == "bal"
+
+
+def test_event_position_from_forum_reaches_the_app_map():
+    owner, _ = _user("carte")
+    org = _structure(owner)
+    base = f"/forum/structures/{org['slug']}/event-manager"
+    body = {
+        "name": "After", "starts_at": "2099-07-10T19:00:00Z", "ends_at": "2099-07-11T01:00:00Z",
+        "venue": "Embuscade", "address": "Rue d'Amay 4", "lat": 50.641162, "lng": 5.569761,
+    }
+    assert client.post(base, json={**body, "lng": None}, headers=_key(owner)).status_code == 422
+    event = client.post(base, json=body, headers=_key(owner)).json()
+    assert client.get("/venues", params={"structure": org["slug"]}).json()["items"][0]["group"] != "Vos lieux"
+    assert client.patch(f"{base}/{event['id']}", json={"publication_status": "PUBLISHED"}, headers=_key(owner)).status_code == 200
+    row = next(item for item in client.get("/events").json() if item["id"] == event["id"])
+    assert (row["lat"], row["lng"], row["address"]) == (50.641162, 5.569761, "Rue d'Amay 4")
+    for structure in (org["slug"], str(org["id"])):
+        first = client.get("/venues", params={"structure": structure}).json()["items"][0]
+        assert (first["group"], first["name"], first["lat"]) == ("Vos lieux", "Embuscade", 50.641162)
+    assert client.patch(f"{base}/{event['id']}", json={"lat": 1.0}, headers=_key(owner)).status_code == 422

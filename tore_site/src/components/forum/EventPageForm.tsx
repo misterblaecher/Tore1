@@ -1,6 +1,7 @@
-import { ReactNode, useEffect, useState } from "react";
+import { ReactNode, useEffect, useRef, useState } from "react";
 import { ImagePlus } from "lucide-react";
 import { EventModules } from "@/components/forum/EventModules";
+import { VenuePicker } from "@/components/forum/VenuePicker";
 import { eventDates, EventDraft, EVENT_TEMPLATES } from "@/lib/event-page";
 
 const dayFormat = new Intl.DateTimeFormat("fr-BE", { weekday: "long", day: "numeric", month: "long" });
@@ -11,10 +12,12 @@ export function eventCover(url?: string | null) {
 }
 
 /** La page publique de la soirée, où chaque texte se modifie sur place. */
-export function EventPageForm({ value, onChange, organizer, coverUrl, poster, onPoster, disabled, children }: {
-  value: EventDraft; onChange: (value: EventDraft) => void; organizer: string; coverUrl?: string | null; poster?: File | null; onPoster: (file: File) => void; disabled?: boolean; children?: ReactNode;
+export function EventPageForm({ value, onChange, organizer, structure, coverUrl, poster, onPoster, disabled, children }: {
+  value: EventDraft; onChange: (value: EventDraft) => void; organizer: string; structure: string; coverUrl?: string | null; poster?: File | null; onPoster: (file: File) => void; disabled?: boolean; children?: ReactNode;
 }) {
-  const set = (changes: Partial<EventDraft>) => onChange({ ...value, ...changes });
+  // Une adresse peut arriver après coup : elle complète la dernière saisie, sans l’écraser.
+  const latest = useRef(value); latest.current = value;
+  const set = (changes: Partial<EventDraft>) => { latest.current = { ...latest.current, ...changes }; onChange(latest.current); };
   const [preview, setPreview] = useState<string | null>(null);
   useEffect(() => {
     if (!poster) { setPreview(null); return; }
@@ -41,11 +44,11 @@ export function EventPageForm({ value, onChange, organizer, coverUrl, poster, on
         {value.endDate ? <label>Dernier jour<input type="date" required min={value.date} value={value.endDate} onChange={(e) => set({ endDate: e.target.value || value.date })} /></label> : null}
         {hint ? <p className="forum-muted" role="status">{hint}</p> : null}
       </article>
-      <article className="forum-card"><h2>Où et combien</h2>
-        <div className="forum-fields"><label>Lieu<input maxLength={255} placeholder="Ex. Le Carré" value={value.venue} onChange={(e) => set({ venue: e.target.value })} /></label><label>Ville<input maxLength={120} value={value.city} onChange={(e) => set({ city: e.target.value })} /></label></div>
+      <article className="forum-card"><h2>Entrée</h2>
         <div className="forum-fields"><label>Prix d’entrée (€)<input type="number" min="0" max="10000" step="0.01" placeholder="Gratuit" value={value.price} onChange={(e) => set({ price: e.target.value })} /></label><label>Nombre de places<input type="number" min="1" max="1000000" placeholder="Illimité" value={value.capacity} onChange={(e) => set({ capacity: e.target.value })} /></label></div>
       </article>
     </section>
+    <section className="forum-card forum-venue-card"><h2>Où</h2><VenuePicker value={value} structure={structure} disabled={disabled} onChange={set} /></section>
     <section className="forum-card"><EventModules value={value.modules} onChange={(modules) => set({ modules })} /></section>
     {children}
   </fieldset>;
