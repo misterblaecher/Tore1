@@ -4,6 +4,7 @@ import { Archive, CalendarDays, Clock3, FileText, Image, RotateCcw, Search, User
 import { ApiError, apiFetch } from "@/lib/api";
 import "@/styles/forum.css";
 import "@/styles/forum-archives.css";
+import { parseApiDate } from "@/lib/api-date";
 
 type ArchiveEvent = { id: number; name: string; startsAt?: string | null; endsAt?: string | null; venue?: string | null; city?: string | null };
 type Mandate = { id: number; label: string; role: string; status: string; startsAt?: string | null; endsAt?: string | null; isAlumni: boolean; member?: { displayName?: string | null; avatarUrl?: string | null } | null };
@@ -23,7 +24,7 @@ const initialFilters: Filters = { search: "", year: "", mandate: "", eventId: ""
 const categoryLabels: Record<string, string> = { DOCUMENT: "Documents", ALBUM: "Albums", PAGE: "Pages", DISCUSSION: "Discussions", EVENT: "Events passés" };
 
 function headers() { return { "Idempotency-Key": `archives-${Date.now()}-${Math.random().toString(36).slice(2, 9)}` }; }
-function dateLabel(value?: string | null) { return value && !Number.isNaN(Date.parse(value)) ? new Intl.DateTimeFormat("fr-BE", { dateStyle: "medium" }).format(new Date(value)) : "Date inconnue"; }
+function dateLabel(value?: string | null) { return value && !Number.isNaN(Date.parse(value)) ? new Intl.DateTimeFormat("fr-BE", { dateStyle: "medium" }).format(parseApiDate(value)) : "Date inconnue"; }
 function periodLabel(item: Mandate) { return `${dateLabel(item.startsAt)} → ${item.endsAt ? dateLabel(item.endsAt) : "aujourd’hui"}`; }
 function categoryIcon(category: string) { if (category === "ALBUM") return <Image size={16} />; if (category === "EVENT") return <CalendarDays size={16} />; if (category === "DOCUMENT" || category === "PAGE") return <FileText size={16} />; return <Archive size={16} />; }
 

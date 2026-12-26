@@ -12,6 +12,8 @@ import {
 } from "lucide-react";
 import { apiFetch, ApiError } from "@/lib/api";
 import "@/styles/forum.css";
+import { parseApiDate } from "@/lib/api-date";
+import { appEventUrl } from "@/lib/app-links";
 
 type StructureSummary = {
   id?: number | null;
@@ -73,7 +75,7 @@ type PublicEvent = {
 
 function formatDate(value?: string | null) {
   if (!value) return "Date à confirmer";
-  return new Intl.DateTimeFormat("fr-BE", { dateStyle: "full", timeStyle: "short" }).format(new Date(value));
+  return new Intl.DateTimeFormat("fr-BE", { dateStyle: "full", timeStyle: "short" }).format(parseApiDate(value));
 }
 
 function formatPrice(cents: number, currency: string) {
@@ -159,9 +161,9 @@ export default function ForumEventPage() {
             </div>
           </div>
           <div className="forum-public-hero__actions">
-            <Link className="forum-button forum-button--primary" to={data.appCtaPath}>
+            <a className="forum-button forum-button--primary" href={appEventUrl(data.id)}>
               Continuer dans TORÈ <ArrowRight size={16} />
-            </Link>
+            </a>
             <a className="forum-button forum-button--ghost" href={data.appDeepLink}>
               Ouvrir l’app <ExternalLink size={15} />
             </a>

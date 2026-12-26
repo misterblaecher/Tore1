@@ -4,6 +4,7 @@ import { useSearchParams } from "react-router-dom";
 import { useStructureResource, useStructureWrite } from "@/hooks/use-structure-resource";
 import { ApiError } from "@/lib/api";
 import "@/styles/forum-events-v341.css";
+import { parseApiDate, toLocalInput } from "@/lib/api-date";
 
 type Lifecycle = "DRAFT" | "PUBLISHED" | "SYNCED_TO_APP" | "LIVE" | "CLOSED" | "RECAP_DRAFT" | "RECAP_PUBLISHED" | "ARCHIVED";
 type EventItem = {
@@ -69,14 +70,8 @@ const allowedTransitions: Record<Lifecycle, Lifecycle[]> = {
 const moduleOptions = ["entry", "feed", "predictions", "ranking", "music", "orders", "wallet", "photos"];
 const moduleLabels: Record<string, string> = { entry: "Entrées", feed: "Feed live", predictions: "Predictions", ranking: "Classement", music: "Musique", orders: "Commandes", wallet: "Credits", photos: "Photos" };
 
-function toLocalInput(value?: string | null) {
-  if (!value || Number.isNaN(Date.parse(value))) return "";
-  const date = new Date(value);
-  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
-  return local.toISOString().slice(0, 16);
-}
 function dateLabel(value?: string | null) {
-  return value && !Number.isNaN(Date.parse(value)) ? new Intl.DateTimeFormat("fr-BE", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value)) : "Date à confirmer";
+  return value && !Number.isNaN(Date.parse(value)) ? new Intl.DateTimeFormat("fr-BE", { dateStyle: "medium", timeStyle: "short" }).format(parseApiDate(value)) : "Date à confirmer";
 }
 function money(cents: number) { return `${(cents / 100).toLocaleString("fr-BE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`; }
 function emptyForm(): EventForm {

@@ -4,6 +4,7 @@ import { AlertTriangle, CheckCircle2, KeyRound, RefreshCw, ShieldCheck, UserRoun
 
 import { ApiError, apiFetch } from "@/lib/api";
 import "@/styles/forum.css";
+import { parseApiDate } from "@/lib/api-date";
 
 type PendingTransfer = {
   id: number;
@@ -171,7 +172,7 @@ export default function ForumOwnershipPage() {
         <section className="forum-card">
           <div className="forum-section-title"><div><span className="forum-eyebrow">Transfert sécurisé</span><h2>Transférer l’ownership</h2></div><UserRoundCheck size={20} /></div>
           {state.pendingTransfer ? <div className="forum-list">
-            <div className="forum-row"><div><strong>{state.pendingTransfer.status}</strong><p>{state.pendingTransfer.fromUserId} → {state.pendingTransfer.toUserId}</p><small>Expire le {new Date(state.pendingTransfer.expiresAt).toLocaleString("fr-BE")}</small></div></div>
+            <div className="forum-row"><div><strong>{state.pendingTransfer.status}</strong><p>{state.pendingTransfer.fromUserId} → {state.pendingTransfer.toUserId}</p><small>Expire le {parseApiDate(state.pendingTransfer.expiresAt).toLocaleString("fr-BE")}</small></div></div>
             <div className="forum-inline">
               {state.pendingTransfer.canConfirm ? <button disabled={busy || state.frozen} className="forum-button forum-button--primary" onClick={() => void run(
                 () => apiFetch(`/forum/structures/${encodeURIComponent(slug)}/ownership/transfers/${state.pendingTransfer!.id}/confirm`, { method: "POST" }),

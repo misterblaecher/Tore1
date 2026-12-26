@@ -7,7 +7,7 @@ import { ACCESS_TOKEN_KEY } from "@/lib/auth";
 import { getMe } from "@/lib/session";
 import { ForumWorkspace } from "@/lib/forum-navigation";
 
-vi.mock("@/lib/api", () => ({ apiFetch: vi.fn(), refreshWebSession: vi.fn(), webLogout: vi.fn() }));
+vi.mock("@/lib/api", () => ({ API_BASE: "", apiFetch: vi.fn(), refreshWebSession: vi.fn(), webLogout: vi.fn() }));
 vi.mock("@/lib/session", () => ({ getMe: vi.fn() }));
 
 const committees: ForumWorkspace[] = [

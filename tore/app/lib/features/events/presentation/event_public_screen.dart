@@ -12,6 +12,7 @@ import '../../../shared/utils/write_gate.dart';
 import '../../../shared/utils/share_text.dart';
 import '../../../shared/utils/share_intent.dart';
 import '../../../core/network/network_state_provider.dart';
+import '../../../core/routing/forum_link.dart';
 import '../../qr/presentation/code_entry_sheet.dart';
 import '../../../state.dart';
 import '../domain/event_public_view.dart';
@@ -229,6 +230,17 @@ class _EventPublicScreenState extends ConsumerState<EventPublicScreen> {
               label: const Text('Copier / Partager lien'),
             ),
           ),
+          if (event.forumUrl != null) ...[
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () => openForum(context, event.forumUrl),
+                icon: const Icon(Icons.forum_outlined),
+                label: const Text('Voir sur le Forum'),
+              ),
+            ),
+          ],
           const SizedBox(height: 8),
           FutureBuilder<Map<String, dynamic>>(
             future: ref.read(apiProvider).getEventShareV1(widget.eventId),

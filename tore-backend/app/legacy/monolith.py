@@ -5667,7 +5667,7 @@ def list_all_events(
                 eventState=runtime_state,
                 venue=row.venue or (bar.name if bar else None),
                 barName=bar.name if bar else None,
-                city=bar.city if bar else None,
+                city=row.city or (bar.city if bar else None),
                 host=_event_public_host_summary(db, row),
                 modulesOn=_compact_public_modules(db, row.id),
                 visibility=(row.visibility or "PRIVATE").upper(),
@@ -5818,6 +5818,7 @@ def _event_public_payload(db: Session, event: Event) -> dict[str, Any]:
             "webUrl": f"{public_base}/event/{event.id}",
             "openUrl": f"{public_base}/open?type=event&id={event.id}",
             "deeplink": f"tore://open?type=event&id={event.id}",
+            "forumUrl": _forum_event_url(event),
         },
         "flags": {
             "canJoin": runtime_state not in {"CLOSED", "FROZEN"},
@@ -8212,6 +8213,29 @@ def _public_app_base_url() -> str:
     ).rstrip("/")
 
 
+def _public_site_base_url() -> str:
+    """Adresse du site qui héberge le Forum (tore_site), distincte de l'app."""
+    return (os.getenv("TORE_SITE_URL") or "https://tore-site.onrender.com").strip().rstrip("/")
+
+
+def _forum_event_url(event: Event) -> Optional[str]:
+    if (event.visibility or "PRIVATE").upper() != "PUBLIC" or (event.publication_status or "DRAFT").upper() != "PUBLISHED":
+        return None
+    from app.routers.forum_events import _event_slug
+
+    return f"{_public_site_base_url()}/forum/events/{_event_slug(event)}"
+
+
+def _forum_structure_url(db: Session, org: Organization) -> Optional[str]:
+    """Page publique si elle est publiée, sinon espace membre (protégé)."""
+    if not org.slug:
+        return None
+    from app.services.structure_lifecycle import structure_is_published
+
+    base = f"{_public_site_base_url()}/forum/structures/{org.slug}"
+    return base if structure_is_published(db, org) else f"{base}/dashboard"
+
+
 def _app_event_share_payload(event: Event, public_base_url: str | None = None, include_staff: bool = False) -> dict:
     public_base_url = (public_base_url or _public_app_base_url()).rstrip("/")
     event_code = event.event_code
@@ -8463,6 +8487,16 @@ def _require_event_host_write_perms(db: Session, event: Event, user: AppUser) ->
     raise HTTPException(status_code=400, detail={"reason": "invalid_host_type"})
 
 
+def _has_structure_capability(db: Session, org_id: int, user: AppUser, capability: str) -> bool:
+    from app.services.structure_rbac import require_capability
+
+    try:
+        require_capability(db, org_id, user, capability)
+    except HTTPException:
+        return False
+    return True
+
+
 @app.post("/events", response_model=CreateEventOut)
 def create_event(
     payload: CreateEventIn,
@@ -8488,16 +8522,16 @@ def create_event(
     if host_type not in {"user", "orga"}:
         raise HTTPException(status_code=400, detail={"reason": "invalid_host_type"})
     host_id = (payload.host_id or user.id).strip()
+    host_display_name = user.display_name
     if host_type == "user":
         host_id = user.id
     else:
-        org_id = int(host_id or "0")
-        membership = db.query(OrganizationMembership).filter(
-            OrganizationMembership.organization_id == org_id,
-            OrganizationMembership.user_id == user.id,
-        ).first()
-        if membership is None or (membership.role or "").upper() not in {"OWNER", "MANAGER"}:
+        # Mêmes droits que la création depuis le Forum.
+        org_id = int(host_id) if host_id.isdigit() else 0
+        org = db.get(Organization, org_id)
+        if org is None or not _has_structure_capability(db, org_id, user, "event.create"):
             raise HTTPException(status_code=403, detail={"reason": "forbidden_host_orga"})
+        host_display_name = org.name
 
     visibility = (payload.visibility or "PRIVATE").upper()
     if visibility not in {"PUBLIC", "PRIVATE"}:
@@ -8526,7 +8560,7 @@ def create_event(
         last_updated_at=now,
         host_type=host_type,
         host_id=host_id,
-        host_display_name=user.display_name,
+        host_display_name=host_display_name,
         visibility=visibility,
         publication_status="DRAFT",
         public_description=payload.public_description,
@@ -8629,7 +8663,14 @@ def publish_event(
     event = db.get(Event, event_id)
     if event is None:
         raise HTTPException(status_code=404, detail="Event not found")
-    _require_event_host_write_perms(db, event, user)
+    host_id = (event.host_id or "").strip()
+    # Un rôle autorisé à publier sur le Forum l'est aussi dans l'app.
+    if not (
+        (event.host_type or "").lower() == "orga"
+        and host_id.isdigit()
+        and _has_structure_capability(db, int(host_id), user, "event.publish")
+    ):
+        _require_event_host_write_perms(db, event, user)
     event.publication_status = "PUBLISHED"
     event.last_updated_at = now_utc()
     response = {"event_id": event.id, "publicationStatus": event.publication_status}
@@ -11709,6 +11750,7 @@ class OrgaShareOut(BaseModel):
     qrPayload: Optional[str] = None
     title: str
     description: str
+    forumUrl: Optional[str] = None
 
 
 
@@ -12739,7 +12781,7 @@ def get_orga_share(
         membership = _membership_for(db, org_id=org_id, user_id=user.id)
         if membership is None:
             raise HTTPException(status_code=403, detail={"reason": "forbidden"})
-    return _orga_share_payload(org)
+    return {**_orga_share_payload(org), "forumUrl": _forum_structure_url(db, org)}
 
 
 @app.get("/orgas/{org_id}/invite", response_model=OrgaInviteOut)

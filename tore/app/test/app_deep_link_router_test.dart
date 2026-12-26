@@ -64,4 +64,25 @@ void main() {
     expect(router.parse('https://tore.app/event/nope'), isNull);
     expect(router.parse('https://tore.app/menu/unknown/1'), isNull);
   });
+
+  test('ouvre les liens du Forum dans la version web', () {
+    final event = router.parse('/event/42');
+    expect(event?.kind, AppDeepLinkKind.event);
+    expect(event?.id, 42);
+
+    for (final raw in [
+      '/orga/7',
+      '/open?type=orga&id=7',
+      'tore://open?type=orga&id=7',
+      'tore://orga/7',
+    ]) {
+      final orga = router.parse(raw);
+      expect(orga?.kind, AppDeepLinkKind.orga, reason: raw);
+      expect(orga?.id, 7, reason: raw);
+    }
+
+    expect(router.parse('/'), isNull);
+    expect(router.parse('/event'), isNull);
+    expect(router.parse('//evil.example/event/42'), isNull);
+  });
 }

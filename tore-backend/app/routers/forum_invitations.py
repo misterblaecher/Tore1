@@ -98,7 +98,8 @@ def _expires_at():
 
 
 def _portal_base_url() -> str:
-    return (os.getenv("TORE_PORTAL_BASE_URL") or "http://localhost:5173").rstrip("/")
+    # /forum/invite/:token n'existe que sur le site du Forum (tore_site), pas sur le portail.
+    return (os.getenv("TORE_SITE_URL") or os.getenv("TORE_PORTAL_BASE_URL") or "http://localhost:8080").rstrip("/")
 
 
 def _invite_url(token: str) -> str:

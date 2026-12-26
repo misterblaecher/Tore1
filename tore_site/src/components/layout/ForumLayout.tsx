@@ -10,6 +10,7 @@ import { forumNavGroups, forumNavItems, forumRoleLabels, ForumWorkspace, structu
 import logo from "@/assets/logo-full.png";
 import "@/styles/forum.css";
 import "@/styles/forum-layout.css";
+import { APP_URL } from "@/lib/app-links";
 
 type Session = { token: string; me: MeResponse; items: ForumWorkspace[] };
 
@@ -139,7 +140,7 @@ export default function ForumLayout() {
     </nav>
     <div className="forum-rail__bottom">
       <div className="forum-rail__profile"><Link to={accountHref} className="forum-rail__user" aria-label={token ? "Ouvrir mon profil" : "Se connecter"}><ForumIdentityImage src={me?.avatar_url} name={me?.display_name ?? "Invité"} /><span><strong>{me?.display_name ?? (token ? "Mon compte" : "Se connecter")}</strong><small>{workspace ? forumRoleLabels[workspace.role] ?? workspace.role : "Compte TORÈ"}</small></span></Link><Link className="forum-rail__settings" to={workspace?.canManage ? structurePath(workspace.slug, "settings") : accountHref} aria-label={workspace?.canManage ? "Paramètres de la structure" : "Paramètres du compte"}><Settings size={20} /></Link></div>
-      <div className="forum-rail__exit"><Link to="/">Présentation TORÈ <ArrowUpRight size={12} /></Link>{token ? <button onClick={logout} title="Se déconnecter" aria-label="Se déconnecter"><LogOut size={15} /></button> : null}</div>
+      <div className="forum-rail__exit"><a href={APP_URL}>Application <ArrowUpRight size={12} /></a><Link to="/">Présentation TORÈ <ArrowUpRight size={12} /></Link>{token ? <button onClick={logout} title="Se déconnecter" aria-label="Se déconnecter"><LogOut size={15} /></button> : null}</div>
     </div>
   </>;
 
