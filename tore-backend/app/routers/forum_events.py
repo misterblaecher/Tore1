@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.legacy.monolith import get_current_user
 from app.deps.db import get_db
 from app.models.forum_events import ForumEventPage
+from app.models.event_cohosting import EventManagerSettings
 from app.routers.forum import (
     _album_payload,
     _save_idem,
@@ -247,12 +248,14 @@ def _public_payload(db: Session, event: Event, row: Optional[ForumEventPage]) ->
         structures.append(organizer)
     structures.extend(item for item in cohosts if item.get("slug"))
     recap = _public_recap(db, event, row)
+    manager_settings = db.get(EventManagerSettings, event.id)
     return {
         "id": event.id,
         "slug": _event_slug(event),
         "canonicalPath": f"/forum/events/{_event_slug(event)}",
         "title": event.name,
         "coverUrl": event.banner_url,
+        "theme": manager_settings.page_theme if manager_settings else None,
         "startsAt": event.starts_at.isoformat() if event.starts_at else None,
         "endsAt": event.ends_at.isoformat() if event.ends_at else None,
         "venue": event.venue,

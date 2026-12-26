@@ -50,6 +50,8 @@ class EventManagerCreateIn(BaseModel):
     visibility: Literal["PUBLIC", "PRIVATE"] = "PRIVATE"
     publication_status: Literal["DRAFT", "PUBLISHED"] = "DRAFT"
     banner_file_id: Optional[str] = None
+    banner_url: Optional[str] = Field(default=None, max_length=512, pattern=r"^https?://")
+    theme: Optional[str] = Field(default=None, pattern=r"^[a-z]{1,32}$")
 
 
 class EventManagerPatchIn(BaseModel):
@@ -66,6 +68,8 @@ class EventManagerPatchIn(BaseModel):
     visibility: Optional[Literal["PUBLIC", "PRIVATE"]] = None
     publication_status: Optional[Literal["DRAFT", "PUBLISHED"]] = None
     banner_file_id: Optional[str] = None
+    banner_url: Optional[str] = Field(default=None, max_length=512, pattern=r"^https?://")
+    theme: Optional[str] = Field(default=None, pattern=r"^[a-z]{1,32}$")
     clear_banner: bool = False
 
 
@@ -166,7 +170,7 @@ def _payload(db: Session, event: Event, link: EventStructure, member, resources:
         "id": event.id, "name": event.name, "description": event.public_description,
         "startsAt": event.starts_at.isoformat() if event.starts_at else None, "endsAt": event.ends_at.isoformat() if event.ends_at else None,
         "venue": event.venue, "city": event.city, "capacity": event.capacity, "entryPriceCents": event.entry_price_cents,
-        "tariffs": list(settings.pricing_json or []),
+        "tariffs": list(settings.pricing_json or []), "bannerUrl": event.banner_url, "theme": settings.page_theme,
         "banner": ({"fileId": banner.id, "name": banner.original_name, "mime": banner.mime_type, "size": banner.size_bytes, "visibility": banner.visibility, "structureId": banner.organization_id} if banner and banner.deleted_at is None else None),
         "modulesOn": dict(event.modules_on or {}), "visibility": (event.visibility or "PRIVATE").upper(),
         "publicationStatus": (event.publication_status or "DRAFT").upper(), "eventState": (event.event_state or "DRAFT").upper(),
@@ -182,6 +186,15 @@ def _banner_guard(db: Session, file_id: str, org_ids: set[int]):
     row = db.get(StoredFile, file_id)
     if row is None or row.deleted_at is not None or row.organization_id not in org_ids or not row.mime_type.startswith("image/") or (row.purpose or "").upper() not in {"BANNER", "IMAGE"}:
         raise HTTPException(400, detail={"reason": "INVALID_EVENT_BANNER_FILE"})
+
+
+def _set_banner(db: Session, event: Event, settings: EventManagerSettings, file_id: str, url: Optional[str], org_ids: set[int]):
+    _banner_guard(db, file_id, org_ids)
+    if url and not url.split("?", 1)[0].endswith(f"/forum/public/files/{file_id}"):
+        raise HTTPException(400, detail={"reason": "INVALID_EVENT_BANNER_URL"})
+    settings.banner_file_id = file_id
+    # `banner_url` est l'image lue par la page publique et par l'application.
+    if url: event.banner_url = url
 
 
 @router.get("/structures/{slug}/event-manager")
@@ -206,8 +219,8 @@ def create_managed_event(slug: str, payload: EventManagerCreateIn, user: AppUser
     if end <= start: raise HTTPException(400, detail={"reason": "INVALID_EVENT_DATES"})
     event = Event(host_type="orga", host_id=str(org.id), host_display_name=org.name, name=payload.name.strip(), public_description=payload.description, starts_at=start, ends_at=end, venue=payload.venue, city=payload.city or org.city, capacity=payload.capacity, entry_price_cents=payload.entry_price_cents, modules_on=dict(payload.modules_on), visibility=payload.visibility, publication_status=payload.publication_status, event_state="DRAFT", created_by=f"app:{user.id}", last_state_updated_at=now_utc(), last_updated_at=now_utc())
     db.add(event); db.flush(); link = ensure_owner_relation(db, event, created_by_user_id=user.id); settings = _settings(db, event.id)
-    settings.pricing_json = [row.model_dump() for row in payload.tariffs]; settings.updated_by_user_id = user.id
-    if payload.banner_file_id: _banner_guard(db, payload.banner_file_id, {org.id}); settings.banner_file_id = payload.banner_file_id
+    settings.pricing_json = [row.model_dump() for row in payload.tariffs]; settings.page_theme = payload.theme; settings.updated_by_user_id = user.id
+    if payload.banner_file_id: _set_banner(db, event, settings, payload.banner_file_id, payload.banner_url, {org.id})
     write_audit_log(db, actor_partner_id=None, actor_user_id=user.id, actor_role=member.role, action="event.manager.create", entity_type="event", entity_id=str(event.id), event_id=event.id, committee_id=None, bar_id=event.bar_id, payload={"structure_id": org.id})
     db.commit(); return _payload(db, event, link, member)
 
@@ -258,9 +271,10 @@ def patch_managed_event(slug: str, event_id: int, payload: EventManagerPatchIn, 
     if event.ends_at <= event.starts_at: raise HTTPException(400, detail={"reason": "INVALID_EVENT_DATES"})
     settings = _settings(db, event.id)
     if payload.tariffs is not None: settings.pricing_json = [row.model_dump() for row in payload.tariffs]
-    if payload.clear_banner: settings.banner_file_id = None
+    if "theme" in data: settings.page_theme = payload.theme
+    if payload.clear_banner: settings.banner_file_id = None; event.banner_url = None
     elif payload.banner_file_id is not None:
-        org_ids = {row.organization_id for row in db.query(EventStructure).filter(EventStructure.event_id == event.id).all()}; _banner_guard(db, payload.banner_file_id, org_ids); settings.banner_file_id = payload.banner_file_id
+        org_ids = {row.organization_id for row in db.query(EventStructure).filter(EventStructure.event_id == event.id).all()}; _set_banner(db, event, settings, payload.banner_file_id, payload.banner_url, org_ids)
     settings.updated_by_user_id = user.id; settings.updated_at = now_utc(); event.last_updated_at = now_utc()
     write_audit_log(db, actor_partner_id=None, actor_user_id=user.id, actor_role=member.role, action="event.manager.publish" if "publication_status" in data else "event.manager.update", entity_type="event", entity_id=str(event.id), event_id=event.id, committee_id=None, bar_id=event.bar_id, payload={"structure_id": org.id, "fields": sorted(data)})
     db.commit(); return _payload(db, event, link, member)

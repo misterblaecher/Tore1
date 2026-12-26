@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useOutletContext, useParams } from "react-router-dom";
 import {
   ArrowLeft,
   ArrowRight,
@@ -10,10 +10,12 @@ import {
   Ticket,
   Users,
 } from "lucide-react";
+import { eventCover } from "@/components/forum/EventPageForm";
 import { apiFetch, ApiError } from "@/lib/api";
 import "@/styles/forum.css";
 import { parseApiDate } from "@/lib/api-date";
 import { appEventUrl } from "@/lib/app-links";
+import type { ForumNavigationContext } from "@/lib/forum-navigation";
 
 type StructureSummary = {
   id?: number | null;
@@ -55,6 +57,7 @@ type PublicEvent = {
   canonicalPath: string;
   title: string;
   coverUrl?: string | null;
+  theme?: string | null;
   startsAt?: string | null;
   endsAt?: string | null;
   venue?: string | null;
@@ -89,6 +92,8 @@ function structureLink(structure: StructureSummary) {
 
 export default function ForumEventPage() {
   const { slug = "" } = useParams();
+  const arrival = useLocation().state as { justPublished?: boolean; managePath?: string } | null;
+  const workspace = useOutletContext<ForumNavigationContext | undefined>()?.workspace;
   const [data, setData] = useState<PublicEvent | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -127,23 +132,28 @@ export default function ForumEventPage() {
   }
 
   const recap = data.recap?.status === "RECAP_PUBLISHED" ? data.recap : null;
+  const managePath = arrival?.managePath
+    ?? (workspace?.canManage && workspace.slug === data.organizer.slug ? `/forum/structures/${workspace.slug}/events/${data.id}` : null);
   const organizerHref = structureLink(data.organizer);
   const location = [data.venue, data.address, data.city].filter(Boolean).join(" · ");
 
   return (
-    <main className="forum-page">
+    <main className="forum-page forum-event-page" data-theme={data.theme ?? "classique"}>
       <div className="forum-container">
         <Link className="forum-back-link" to={organizerHref || "/forum/structures"}>
           <ArrowLeft size={15} /> {data.organizer.name}
         </Link>
 
+        {managePath ? (
+          <div className={arrival?.justPublished ? "forum-success" : "forum-inline"} role={arrival?.justPublished ? "status" : undefined} style={arrival?.justPublished ? undefined : { marginBottom: 14 }}>
+            {arrival?.justPublished ? <strong>Votre soirée est publiée. Voici ce que tout le monde voit.</strong> : null}
+            <Link className="forum-button forum-button--ghost" to={managePath}>Gérer la soirée</Link>
+          </div>
+        ) : null}
+
         <section
           className="forum-public-hero"
-          style={{
-            backgroundImage: data.coverUrl
-              ? `linear-gradient(90deg, rgba(8,8,9,.96) 0%, rgba(8,8,9,.7) 55%, rgba(8,8,9,.4) 100%), url(${data.coverUrl})`
-              : undefined,
-          }}
+          style={eventCover(data.coverUrl)}
         >
           <div className="forum-public-hero__identity">
             <div>

@@ -206,3 +206,34 @@ def test_dashboard_tells_whether_the_structure_is_published():
     client.post(f"{base}/publish", json={"reason": "Publication du test"}, headers=_key(owner))
     assert client.get(f"{base}/dashboard", headers=owner).json()["published"] is True
     assert client.get(base).status_code == 200
+
+
+def test_event_banner_uploaded_on_forum_is_public_only_once_published():
+    owner, _ = _user("affiche")
+    org = _structure(owner)
+    base = f"/forum/structures/{org['slug']}"
+    event = client.post(
+        f"{base}/event-manager",
+        json={"name": "Bal", "starts_at": "2099-07-10T19:00:00Z", "ends_at": "2099-07-11T01:00:00Z", "theme": "bal"},
+        headers=_key(owner),
+    ).json()
+    png = bytes.fromhex(
+        "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360000002000001"
+        "e221bc330000000049454e44ae426082"
+    )
+    sent = client.post(f"{base}/files", data={"purpose": "BANNER"}, files={"file": ("a.png", png, "image/png")}, headers=_key(owner))
+    assert sent.status_code == 201, sent.text
+    file_id = sent.json()["id"]
+    manager = f"{base}/event-manager/{event['id']}"
+    wrong = client.patch(manager, json={"banner_file_id": file_id, "banner_url": "https://ailleurs.test/x.png"}, headers=_key(owner))
+    assert wrong.status_code == 400
+    url = f"https://api.test/forum/public/files/{file_id}"
+    assert client.patch(manager, json={"banner_file_id": file_id, "banner_url": url}, headers=_key(owner)).status_code == 200
+    shown = client.patch(f"{base}/files/{file_id}/visibility", json={"visibility": "PUBLIC", "confirm_public": True}, headers=_key(owner))
+    assert shown.status_code == 200, shown.text
+    assert client.get(f"/forum/public/files/{file_id}").status_code == 404
+    assert client.patch(manager, json={"publication_status": "PUBLISHED"}, headers=_key(owner)).status_code == 200
+    assert client.get(f"/forum/public/files/{file_id}").status_code == 200
+    page = client.get(f"/forum/events/bal-{event['id']}").json()
+    assert page["coverUrl"] == url
+    assert page["theme"] == "bal"

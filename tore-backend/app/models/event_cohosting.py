@@ -49,5 +49,6 @@ class EventManagerSettings(Base):
     event_id: Mapped[int] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"), primary_key=True)
     pricing_json: Mapped[list] = mapped_column(JSON, default=list)
     banner_file_id: Mapped[Optional[str]] = mapped_column(ForeignKey("stored_files.id"), nullable=True, index=True)
+    page_theme: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
     updated_by_user_id: Mapped[Optional[str]] = mapped_column(ForeignKey("app_users.id"), nullable=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: now_utc(), index=True)
