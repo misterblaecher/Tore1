@@ -29,10 +29,11 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    if "organization_id" not in _columns():
+    # SQLite (développement) ne sait pas retirer une colonne portant une clé
+    # étrangère : on l'y laisse, vide de sens pour les versions précédentes.
+    if op.get_bind().dialect.name == "sqlite" or "organization_id" not in _columns():
         return
-    if op.get_bind().dialect.name != "sqlite":
-        op.execute("ALTER TABLE committees DROP CONSTRAINT IF EXISTS fk_committees_organization_id")
-        op.execute("ALTER TABLE committees DROP CONSTRAINT IF EXISTS committees_organization_id_fkey")
+    op.execute("ALTER TABLE committees DROP CONSTRAINT IF EXISTS fk_committees_organization_id")
+    op.execute("ALTER TABLE committees DROP CONSTRAINT IF EXISTS committees_organization_id_fkey")
     op.drop_index(_INDEX, table_name="committees")
     op.drop_column("committees", "organization_id")
