@@ -11,6 +11,8 @@ import "@/styles/forum.css";
 import "@/styles/structure-branding.css";
 import { parseApiDate } from "@/lib/api-date";
 import { appStructureUrl, forumEventPath } from "@/lib/app-links";
+import StructurePublication from "@/components/StructurePublication";
+import { getToken } from "@/lib/auth";
 
 type EventItem = { id: number; name: string; startsAt?: string | null; endsAt?: string | null; venue?: string | null; city?: string | null; description?: string | null };
 type PublicPage = { id: number; title: string; slug: string; category: string; content?: string; publishedAt?: string | null };
@@ -49,6 +51,7 @@ export default function ForumPublicPage() {
 function PublicStructure({ slug }: { slug: string }) {
   const [data, setData] = useState<PublicPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [refreshKey, setRefresh] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -61,7 +64,7 @@ function PublicStructure({ slug }: { slug: string }) {
         if (active) { setData(payload); setError(null); }
       } catch (reason: unknown) {
         if (active) {
-          setError(reason instanceof ApiError ? reason.message : "Cette page publique est indisponible.");
+          setError(reason instanceof ApiError && reason.status === 404 ? "Cette structure n’existe pas ou n’est pas encore publiée." : "Cette page publique est momentanément indisponible.");
           setData(null);
         }
       } finally { pending = false; }
@@ -76,10 +79,10 @@ function PublicStructure({ slug }: { slug: string }) {
       window.removeEventListener("focus", refresh);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [slug]);
+  }, [slug, refreshKey]);
 
   if (error) {
-    return <div className="min-h-screen bg-background"><main className="forum-page"><div className="forum-container"><div className="forum-alert">{error}</div><Link className="forum-button forum-button--ghost" to="/forum/structures"><ArrowLeft size={16} /> Retour aux structures</Link></div></main></div>;
+    return <div className="min-h-screen bg-background"><main className="forum-page"><div className="forum-container"><div className="forum-alert">{error}</div>{getToken() ? <StructurePublication slug={slug} canPublish hideWhenPublished onChange={() => setRefresh((value) => value + 1)} /> : null}<Link className="forum-button forum-button--ghost" to="/forum/structures"><ArrowLeft size={16} /> Retour aux structures</Link></div></main></div>;
   }
   if (!data) return <div className="min-h-screen bg-background"><main className="forum-page"><div className="forum-container"><div className="forum-empty">Chargement de la page officielle…</div></div></main></div>;
 

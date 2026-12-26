@@ -666,6 +666,7 @@ def get_structure_dashboard(slug: str, user: AppUser = Depends(get_current_user)
         "recentDocuments": [_document_payload(item) for item in recent_documents if _can_view(item.visibility, membership)],
         "latestEventStats": _latest_stats(db, org.id, allow_finance=allow_finance),
         "visibility": settings,
+        "published": structure_is_published(db, org),
     }
 
 

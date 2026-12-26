@@ -195,3 +195,14 @@ def test_personal_export_includes_committees():
     committee_id = _committee(owner, org)["id"]
     client.get(f"/committees/{committee_id}/members", headers=owner)
     assert client.get("/me/export.json", headers=owner).status_code == 200
+
+
+def test_dashboard_tells_whether_the_structure_is_published():
+    owner, _ = _user("owner")
+    org = _structure(owner, publish=False)
+    base = f"/forum/structures/{org['slug']}"
+    assert client.get(f"{base}/dashboard", headers=owner).json()["published"] is False
+    assert client.get(base).status_code == 404
+    client.post(f"{base}/publish", json={"reason": "Publication du test"}, headers=_key(owner))
+    assert client.get(f"{base}/dashboard", headers=owner).json()["published"] is True
+    assert client.get(base).status_code == 200
