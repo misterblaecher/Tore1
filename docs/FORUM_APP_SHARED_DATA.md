@@ -33,7 +33,7 @@ structures, membres et rôles, soirées et staff, annonces (`/orgas/{id}/posts`)
 discussions, planning, avantages, signalements et coûts de soirée.
 
 Polymarket : mêmes marchés, Picks et crédits dans l'app et sur le Forum
-(`/forum/polymarket`, fiche `/forum/polymarket/{id}`, bloc sur la page de la
+(accueil et « Voir tout » dans l’app ; `/forum/polymarket`, fiche `/forum/polymarket/{id}`, bloc sur la page de la
 soirée). La case « Polymarket » d'une soirée active le module ; un réglage
 existant du portail garde ensuite le dernier mot. `GET /forum/polymarket` ne
 liste que les marchés globaux et ceux des soirées publiques publiées. Les Picks

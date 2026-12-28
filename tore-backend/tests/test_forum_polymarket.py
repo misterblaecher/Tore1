@@ -94,3 +94,31 @@ def test_public_hub_hides_private_events_and_disabled_modules():
 
     client.patch(f"/forum/structures/{slug}/event-manager/{event_id}", json={"modules_on": {"polymarket": False}}, headers=_headers(token))
     assert client.get("/forum/polymarket").json()["items"] == []
+
+
+def test_event_created_in_the_app_with_markets_checked():
+    token, _ = _guest("Orga app")
+    start = now_utc() + timedelta(hours=1)
+    created = client.post(
+        "/events",
+        json={
+            "name": "Soirée app",
+            "starts_at": start.isoformat(),
+            "ends_at": (start + timedelta(hours=4)).isoformat(),
+            "modulesOn": {"polymarket_event": True},
+            "visibility": "PUBLIC",
+        },
+        headers=_headers(token, "app-event-1"),
+    )
+    assert created.status_code == 200, created.text
+    assert _market(token, created.json()["event_id"]).status_code == 200
+
+
+def test_public_hub_filters_by_type():
+    token, _ = _guest("Orga")
+    slug = _structure(token, "Comité Type", "type-structure")["slug"]
+    event_id = _event(token, slug, polymarket=True)
+    assert _market(token, event_id).status_code == 200
+    _publish(token, slug, event_id)
+    assert len(client.get("/forum/polymarket?type=objective").json()["items"]) == 1
+    assert client.get("/forum/polymarket?type=subjective").json()["items"] == []

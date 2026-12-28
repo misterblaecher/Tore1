@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { MarketList } from "@/components/forum/MarketList";
 import { useLiveResource } from "@/hooks/use-live-resource";
 import { useStructureWrite } from "@/hooks/use-structure-resource";
-import { managerPath } from "@/lib/event-manager";
+import { managerPath, moduleOn } from "@/lib/event-manager";
 import { ApiError } from "@/lib/api";
 import { Market, marketError, MarketSettings } from "@/lib/polymarket";
 
@@ -21,7 +21,7 @@ export function MarketManager({ slug, eventId, onSelect }: { slug: string; event
   if (!data) return error ? <div className="forum-alert" role="alert">Impossible de charger vos soirées.</div> : <div className="forum-empty">Chargement des soirées…</div>;
   const events = [...data.items].reverse();
   if (!events.length) return <div className="forum-empty">Créez d’abord une soirée. <Link to={`${managerPath(slug)}/new`}>Créer une soirée</Link></div>;
-  const selected = events.find((event) => event.id === eventId) ?? events.find((event) => event.modulesOn?.polymarket) ?? events[0];
+  const selected = events.find((event) => event.id === eventId) ?? events.find((event) => moduleOn(event.modulesOn ?? {}, "polymarket")) ?? events[0];
   return <>
     <div className="forum-form forum-market-picker"><label>Soirée<select value={selected.id} onChange={(event) => onSelect(Number(event.target.value))}>{events.map((event) => <option key={event.id} value={event.id}>{event.name}</option>)}</select></label></div>
     <EventMarkets key={selected.id} slug={slug} eventId={selected.id} />

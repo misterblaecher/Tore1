@@ -18,9 +18,16 @@ def get_or_create_event_modules(db: Session, event_id: int) -> EventModuleConfig
     return cfg
 
 
+def _polymarket_choice(modules_on: dict | None) -> bool | None:
+    """Case cochée à la création ; l'app l'enregistre sous « polymarket_event »."""
+    modules = modules_on or {}
+    value = modules.get("polymarket", modules.get("polymarket_event"))
+    return None if value is None else bool(value)
+
+
 def _forum_polymarket(db: Session, event_id: int) -> bool:
     event = db.get(Event, event_id)
-    return bool(event and (event.modules_on or {}).get("polymarket"))
+    return bool(event and _polymarket_choice(event.modules_on))
 
 
 def polymarket_enabled(db: Session, event_id: int) -> bool:
@@ -40,9 +47,9 @@ def polymarket_enabled(db: Session, event_id: int) -> bool:
 
 def sync_forum_polymarket(db: Session, event_id: int, modules_on: dict | None) -> None:
     """La case du Forum doit activer et couper réellement le module."""
-    if not modules_on or "polymarket" not in modules_on:
+    enabled = _polymarket_choice(modules_on)
+    if enabled is None:
         return
-    enabled = bool(modules_on["polymarket"])
     row = db.query(EventModuleConfig).filter(EventModuleConfig.event_id == event_id).first()
     if row and bool(row.polymarket_enabled) != enabled:
         row.polymarket_enabled = enabled

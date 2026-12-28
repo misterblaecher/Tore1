@@ -12,7 +12,7 @@ final creditBalanceProvider = FutureProvider.autoDispose<int?>((ref) async {
   return (wallet['balance_tickets'] as num?)?.toInt();
 });
 
-/// Marchés globaux ouverts, pour l'aperçu de l'accueil.
+/// Marchés ouverts (globaux et soirées publiques), pour l'aperçu de l'accueil.
 final liveMarketsProvider =
     FutureProvider.autoDispose<List<MarketLite>>((ref) async {
   final page = await ref

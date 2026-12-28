@@ -21,6 +21,8 @@ export function withModule(modules: Record<string, boolean>, key: string, on: bo
   return key === "music" ? { ...modules, music: on, vote: on } : { ...modules, [key]: on };
 }
 export function moduleOn(modules: Record<string, boolean>, key: string) {
+  // L'application enregistre ce module sous « polymarket_event ».
+  if (key === "polymarket") return Boolean(modules.polymarket ?? modules.polymarket_event);
   return Boolean(modules[key] || (key === "music" && modules.vote));
 }
 export function modulesFrom(keys: string[]) {

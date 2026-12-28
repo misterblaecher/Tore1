@@ -216,6 +216,7 @@ def list_polymarket_global(
 @router.get("/forum/polymarket")
 def list_forum_polymarket(
     status: str = Query(default="live", pattern="^(live|resolved)$"),
+    type: str = Query(default="all", pattern="^(all|objective|subjective)$"),
     limit: int = Query(default=60, ge=1, le=100),
     db: Session = Depends(get_db),
 ):
@@ -227,6 +228,7 @@ def list_forum_polymarket(
         .outerjoin(Event, Event.id == Bet.event_id)
         .filter(
             Bet.status.in_(statuses),
+            *([] if type == "all" else [Bet.kind == type.upper()]),
             or_(
                 and_(Bet.scope == "GLOBAL", Bet.event_id.is_(None)),
                 and_(func.upper(Event.visibility) == "PUBLIC", func.upper(Event.publication_status) == "PUBLISHED"),

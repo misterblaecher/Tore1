@@ -30,6 +30,14 @@ void main() {
         isTrue);
   });
 
+  test('un marché de soirée garde sa soirée dans la liste publique', () {
+    final row = MarketLite.fromJson(
+        {'id': 1, 'question': 'Q ?', 'eventId': 42, 'eventName': 'Bal'});
+    expect(row.eventId, 42);
+    expect(row.eventName, 'Bal');
+    expect(MarketLite.fromJson({'id': 2, 'event_id': 5}).eventId, 5);
+  });
+
   test('le gain estimé suit la règle du pot commun', () {
     // 20 sur NON : pot de 100, côté NON à 40, soit 20 × 100 / 40.
     expect(market.estimatedPayout(yes: false, stake: 20), 50);
