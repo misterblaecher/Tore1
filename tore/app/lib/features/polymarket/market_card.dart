@@ -88,7 +88,16 @@ class MarketCard extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 6),
-          Text('${market.volume} crédits engagés', style: DaText.small),
+          Text(
+            [
+              if (eventId == null && market.eventName != null)
+                market.eventName!,
+              '${market.volume} crédits engagés',
+            ].join(' · '),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: DaText.small,
+          ),
         ],
       ),
     );

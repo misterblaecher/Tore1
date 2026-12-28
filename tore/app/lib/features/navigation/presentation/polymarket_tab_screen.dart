@@ -43,7 +43,7 @@ final _hubMarketsProvider = FutureProvider.autoDispose
   return page.items;
 });
 
-/// Hub Polymarket : global par défaut, ou limité aux marchés d'une soirée.
+/// Hub Polymarket : tous les marchés publics par défaut, ou limité aux marchés d'une soirée.
 class PolymarketTabScreen extends ConsumerStatefulWidget {
   const PolymarketTabScreen({super.key, this.eventId});
 
@@ -85,7 +85,7 @@ class _PolymarketTabScreenState extends ConsumerState<PolymarketTabScreen> {
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute(
                   builder: (_) => MyPositionsScreen(
-                    scope: eventId == null ? 'global' : 'event',
+                    scope: eventId == null ? 'all' : 'event',
                     eventId: eventId,
                   ),
                 ),

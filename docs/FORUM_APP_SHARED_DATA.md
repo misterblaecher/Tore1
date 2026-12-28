@@ -32,6 +32,13 @@ Fonctions communes (une seule donnée, mêmes droits) : compte et profil,
 structures, membres et rôles, soirées et staff, annonces (`/orgas/{id}/posts`),
 discussions, planning, avantages, signalements et coûts de soirée.
 
+Polymarket : mêmes marchés, Picks et crédits dans l'app et sur le Forum
+(accueil et « Voir tout » dans l’app ; `/forum/polymarket`, fiche `/forum/polymarket/{id}`, bloc sur la page de la
+soirée). La case « Polymarket » d'une soirée active le module ; un réglage
+existant du portail garde ensuite le dernier mot. `GET /forum/polymarket` ne
+liste que les marchés globaux et ceux des soirées publiques publiées. Les Picks
+restent fermés tant que `TORE_VALUE_PREDICTIONS_ENABLED` n'est pas actif.
+
 Module Comités de l'app : chaque structure de type comité, cercle ou ordre y
 apparaît (`committees.organization_id`, `services/committee_bridge.py`). Nom,
 membres et rôles viennent de la structure ; baptême et glossaire restent dans

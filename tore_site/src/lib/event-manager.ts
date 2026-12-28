@@ -9,7 +9,7 @@ export const EVENT_MODULES = [
   { key: "ticker", label: "En direct", hint: "Commandes, cadeaux et annonces" },
   { key: "broadcast", label: "Annonces", hint: "Les nouvelles de l’organisateur" },
   { key: "music", label: "Musique", hint: "Vote pour les morceaux" },
-  { key: "polymarket", label: "Pronostics", hint: "Les paris de la soirée" },
+  { key: "polymarket", label: "Polymarket", hint: "Répondre OUI ou NON avec ses crédits" },
   { key: "hunt", label: "Chasse au trésor", hint: "Trouver les QR cachés" },
   { key: "battles", label: "Battles", hint: "Affonds en direct" },
   { key: "safety", label: "Sécurité", hint: "Binôme et alerte organisateur" },
@@ -21,6 +21,8 @@ export function withModule(modules: Record<string, boolean>, key: string, on: bo
   return key === "music" ? { ...modules, music: on, vote: on } : { ...modules, [key]: on };
 }
 export function moduleOn(modules: Record<string, boolean>, key: string) {
+  // L'application enregistre ce module sous « polymarket_event ».
+  if (key === "polymarket") return Boolean(modules.polymarket ?? modules.polymarket_event);
   return Boolean(modules[key] || (key === "music" && modules.vote));
 }
 export function modulesFrom(keys: string[]) {

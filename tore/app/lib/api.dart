@@ -1484,7 +1484,8 @@ class Api {
     int limit = 20,
   }) async {
     final endpoint = scope == 'global'
-        ? '/polymarket/global'
+        // Marchés globaux et ceux des soirées publiques, comme sur le Forum.
+        ? '/forum/polymarket'
         : (scope == 'event' && eventId != null
             ? '/events/$eventId/polymarket'
             : '/polymarket/markets');
@@ -1600,7 +1601,8 @@ class Api {
     final res = await _client.dio.get(
       '/polymarket/positions',
       queryParameters: {
-        'scope': scope,
+        // « all » : marchés globaux et de soirées ensemble.
+        if (scope != 'all') 'scope': scope,
         if (eventId != null) 'event_id': eventId,
         'status': status,
         if (cursor != null && cursor.isNotEmpty) 'cursor': cursor,

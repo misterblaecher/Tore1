@@ -7,7 +7,7 @@ import '../../navigation/presentation/polymarket_tab_screen.dart';
 import '../../polymarket/market_card.dart';
 import 'home_providers.dart';
 
-/// Aperçu du Polymarket global sur l'accueil, avec accès au hub.
+/// Aperçu des marchés ouverts sur l'accueil, avec accès au hub.
 class HomePolymarketSection extends ConsumerWidget {
   const HomePolymarketSection({super.key});
 

@@ -24,6 +24,9 @@ class MarketLite {
   final int myPositionTotal;
   final int? eventId;
 
+  /// Soirée publique du marché, quand la liste en mélange plusieurs.
+  final String? eventName;
+
   const MarketLite({
     required this.id,
     required this.question,
@@ -40,6 +43,7 @@ class MarketLite {
     required this.myPositionNo,
     required this.myPositionTotal,
     required this.eventId,
+    this.eventName,
   });
 
   factory MarketLite.fromJson(Map<String, dynamic> json) {
@@ -64,7 +68,8 @@ class MarketLite {
       myPositionYes: i(json['my_position_yes']),
       myPositionNo: i(json['my_position_no']),
       myPositionTotal: i(json['my_total']),
-      eventId: (json['event_id'] as num?)?.toInt(),
+      eventId: ((json['eventId'] ?? json['event_id']) as num?)?.toInt(),
+      eventName: json['eventName']?.toString(),
     );
   }
 }
