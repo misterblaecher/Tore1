@@ -5090,6 +5090,9 @@ def _event_modules_on(db: Session, event_id: int) -> dict[str, bool]:
     event_modules = (event.modules_on or {}) if event else {}
     cfg = db.query(EventModuleConfig).filter(EventModuleConfig.event_id == event_id).first()
     if cfg is None:
+        from app.services.event_modules_service import polymarket_enabled as forum_polymarket_enabled
+
+        polymarket_on = forum_polymarket_enabled(db, event_id)
         return {
             "menu": True,
             "wallet": True,
@@ -5099,8 +5102,8 @@ def _event_modules_on(db: Session, event_id: int) -> dict[str, bool]:
             "battles": False,
             "hunt": False,
             "report": True,
-            "polymarket": False,
-            "polymarket_event": False,
+            "polymarket": polymarket_on,
+            "polymarket_event": polymarket_on,
             "classement": True,
             "music_vote": False,
             "broadcast": False,

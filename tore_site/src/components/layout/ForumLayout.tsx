@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useState } from "react";
 import { Link, matchPath, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { ArrowUpRight, Bell, Building2, Check, ChevronDown, CircleUserRound, ExternalLink, Home, LockKeyhole, LogOut, Menu, Plus, Search, Settings } from "lucide-react";
+import { ArrowUpRight, Bell, Building2, Check, ChevronDown, CircleUserRound, ExternalLink, Home, LockKeyhole, LogOut, Menu, Plus, Search, Settings, TrendingUp } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { apiFetch, refreshWebSession, webLogout } from "@/lib/api";
@@ -109,7 +109,7 @@ export default function ForumLayout() {
     const term = search.trim();
     if (term) navigate(`/forum/structures?q=${encodeURIComponent(term)}`);
   }
-  const title = location.pathname === "/compte" ? "Mon profil" : location.pathname === "/forum/login" ? "Connexion" : route ? (route.params.section === "settings" ? "Paramètres" : forumNavItems.find(([key]) => key === route.params.section)?.[1] ?? "Page publique") : location.pathname === "/forum/structures" ? "Structures" : "Accueil";
+  const title = location.pathname === "/compte" ? "Mon profil" : location.pathname === "/forum/login" ? "Connexion" : route ? (route.params.section === "settings" ? "Paramètres" : forumNavItems.find(([key]) => key === route.params.section)?.[1] ?? "Page publique") : location.pathname === "/forum/structures" ? "Structures" : location.pathname.startsWith("/forum/polymarket") ? "Polymarket" : "Accueil";
 
   const sidebar = <>
     <Link className="forum-rail__brand" to="/forum" aria-label="Accueil Forum TORÈ"><img src={logo} alt="" /><strong>Forum TORÈ</strong></Link>
@@ -136,6 +136,7 @@ export default function ForumLayout() {
           const restricted = workspace && ((["visibility", "audit"].includes(key) && !workspace.canManage) || (key === "accounting" && !workspace.canReadFinance));
           return workspace && !restricted ? <NavLink key={key} className="forum-rail__link" end to={structurePath(workspace.slug, key)}><Icon size={18} /><span>{label}</span></NavLink> : <span key={key} className="forum-rail__link is-unavailable" aria-disabled="true" title={restricted ? "Réservé aux rôles autorisés" : "Sélectionnez une structure pour ouvrir cette rubrique"}><Icon size={18} /><span>{label}</span>{restricted ? <LockKeyhole size={12} /> : null}</span>;
         })}
+        {group.label === "Général" ? <NavLink to="/forum/polymarket" className="forum-rail__link"><TrendingUp size={18} /><span>Polymarket</span></NavLink> : null}
       </section>)}
     </nav>
     <div className="forum-rail__bottom">

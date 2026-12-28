@@ -10,6 +10,7 @@ import {
   Ticket,
   Users,
 } from "lucide-react";
+import { EventMarketsCard } from "@/components/forum/EventMarketsCard";
 import { eventCover } from "@/components/forum/EventPageForm";
 import { apiFetch, ApiError } from "@/lib/api";
 import "@/styles/forum.css";
@@ -224,6 +225,8 @@ export default function ForumEventPage() {
             </div>
           </article>
         </section>
+
+        <EventMarketsCard eventId={data.id} />
 
         {recap ? (
           <section className="forum-card forum-public-copy" data-testid="event-recap">

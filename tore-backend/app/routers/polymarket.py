@@ -5,7 +5,7 @@ from typing import Iterator, List, Optional
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from fastapi.responses import StreamingResponse
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from db import now_utc
@@ -14,7 +14,7 @@ from models import (
     Bet,
     BetDispute,
     BetResolutionLog,
-    EventConfig,
+    Event,
     EventPredictionSettings,
     EventRuntimeState,
     EventStaff,
@@ -39,6 +39,7 @@ from app.schemas.polymarket import (
 )
 from app.services import polymarket_service, prediction_settlement_service, rate_limit_service
 from app.services.audit_service import write_audit_log
+from app.services.event_modules_service import polymarket_enabled
 from app.services.feature_policy_service import value_predictions_enabled
 from app.services.p3_common import ensure_event_action_allowed
 
@@ -63,8 +64,7 @@ def _runtime_write_guard_for_event(db: Session, event_id: int) -> None:
 
 
 def _ensure_event_polymarket_enabled(db: Session, event_id: int) -> None:
-    cfg = db.query(EventConfig).filter(EventConfig.event_id == event_id).first()
-    if not cfg or not bool(cfg.allow_user_bets):
+    if not polymarket_enabled(db, event_id):
         raise HTTPException(status_code=403, detail={"reason": "module_off", "message": "Module polymarket_event disabled"})
 
 
@@ -211,6 +211,39 @@ def list_polymarket_global(
         items.append(_global_market_row(bet, row))
 
     return {"items": items, "next_cursor": next_cursor}
+
+
+@router.get("/forum/polymarket")
+def list_forum_polymarket(
+    status: str = Query(default="live", pattern="^(live|resolved)$"),
+    limit: int = Query(default=60, ge=1, le=100),
+    db: Session = Depends(get_db),
+):
+    """Marchés visibles sans compte : globaux et soirées publiques publiées."""
+    prediction_settlement_service.settle_due_markets(db)
+    statuses = ["LIVE"] if status == "live" else ["RESOLVED_PENDING", "FINALIZED"]
+    rows = (
+        db.query(Bet, Event)
+        .outerjoin(Event, Event.id == Bet.event_id)
+        .filter(
+            Bet.status.in_(statuses),
+            or_(
+                and_(Bet.scope == "GLOBAL", Bet.event_id.is_(None)),
+                and_(func.upper(Event.visibility) == "PUBLIC", func.upper(Event.publication_status) == "PUBLISHED"),
+            ),
+        )
+        .order_by(Bet.created_at.desc(), Bet.id.desc())
+        .limit(limit)
+        .all()
+    )
+    enabled = {event_id: polymarket_enabled(db, event_id) for event_id in {event.id for _, event in rows if event}}
+    items = []
+    for bet, event in rows:
+        if event and not enabled[event.id]:
+            continue
+        row = _global_market_row(bet, polymarket_service.market_snapshot_for_user(db, bet, None))
+        items.append({**row, "eventId": event.id if event else None, "eventName": event.name if event else None})
+    return {"items": items}
 
 
 @router.get("/polymarket/bets", response_model=List[BetOut])

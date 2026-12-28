@@ -7,6 +7,7 @@ import { parseApiDate } from "@/lib/api-date";
 import { appEventUrl, forumEventPath } from "@/lib/app-links";
 import { EventPageForm } from "@/components/forum/EventPageForm";
 import { draftBody, draftFromEvent, draftProblem, EventDraft } from "@/lib/event-page";
+import { manageMarketsPath } from "@/lib/polymarket";
 import { eventErrorMessage, managerPath, publishEvent, uploadEventBanner } from "@/lib/event-manager";
 
 type Permissions = { read?: boolean; edit: boolean; publish: boolean; staff: boolean; documents: boolean; finance: boolean; recap: boolean };
@@ -95,7 +96,7 @@ function EventEditor({ slug, eventId }: { slug: string; eventId: number }) {
   return <main className="forum-main">
     <Link className="forum-back-link" to={managerPath(slug)}><ArrowLeft size={15}/> Vos soirées</Link>
     <div className="forum-main__head"><div><StatusBadge item={data}/><h1>{data.name}</h1><p>{published ? "Visible par tous sur le Forum et dans l’application." : "Seuls les organisateurs voient cette soirée."}</p></div>
-      <div className="forum-inline">{published ? <><Link className="forum-button forum-button--primary" to={forumEventPath(data)}>Voir la page publique</Link><a className="forum-button forum-button--ghost" href={appEventUrl(eventId)}>Voir dans l’app</a></> : null}{can?.publish ? published ? <button className="forum-button forum-button--ghost" disabled={busy} onClick={() => void unpublish()}>Repasser en brouillon</button> : <button className="forum-button forum-button--primary" disabled={busy} onClick={() => void publish()}>{busy ? "Un instant…" : "Publier la soirée"}</button> : null}</div></div>
+      <div className="forum-inline">{published ? <><Link className="forum-button forum-button--primary" to={forumEventPath(data)}>Voir la page publique</Link><a className="forum-button forum-button--ghost" href={appEventUrl(eventId)}>Voir dans l’app</a></> : null}{data.modulesOn?.polymarket ? <Link className="forum-button forum-button--ghost" to={manageMarketsPath(eventId)}>Gérer le Polymarket</Link> : null}{can?.publish ? published ? <button className="forum-button forum-button--ghost" disabled={busy} onClick={() => void unpublish()}>Repasser en brouillon</button> : <button className="forum-button forum-button--primary" disabled={busy} onClick={() => void publish()}>{busy ? "Un instant…" : "Publier la soirée"}</button> : null}</div></div>
     <form noValidate onSubmit={save}>
       <EventPageForm structure={slug} value={draft} onChange={(next) => { setSaved(false); setError(null); setDraft(next); }} organizer={data.owner?.structure.name ?? data.relation.structure.name} coverUrl={data.bannerUrl} disabled={!can?.edit || busy} onPoster={(file) => void run(async () => { await uploadEventBanner(slug, eventId, file); refresh(); })}>
         <section className="forum-card forum-form" style={{ marginTop: 14 }}><Tariffs tariffs={tariffs} disabled={!can?.edit} onChange={(next) => { setSaved(false); setTariffs(next); }}/></section>

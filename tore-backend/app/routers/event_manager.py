@@ -17,6 +17,7 @@ from app.services.event_cohosting_service import (
     effective_permission, ensure_owner_relation, migrate_legacy_cohosts_for_event,
     relation_permissions, require_structure_event_relation,
 )
+from app.services.event_modules_service import sync_forum_polymarket
 from app.services.event_staff_invitation_service import create_secure_event_invitation
 from app.services.idempotency_service import ensure_idempotency_key
 from app.services.structure_lifecycle import lifecycle_status
@@ -274,6 +275,7 @@ def patch_managed_event(slug: str, event_id: int, payload: EventManagerPatchIn, 
     mapping = {"name": "name", "description": "public_description", "venue": "venue", "city": "city", "address": "address", "lat": "lat", "lng": "lng", "capacity": "capacity", "entry_price_cents": "entry_price_cents", "modules_on": "modules_on", "visibility": "visibility", "publication_status": "publication_status"}
     for key, attr in mapping.items():
         if key in data: setattr(event, attr, data[key].strip() if key == "name" and data[key] else data[key])
+    if "modules_on" in data: sync_forum_polymarket(db, event.id, data["modules_on"])
     # Publication is an atomic public-facing transition. This also protects older
     # clients that only sent publication_status and accidentally kept PRIVATE.
     if data.get("publication_status") == "PUBLISHED":

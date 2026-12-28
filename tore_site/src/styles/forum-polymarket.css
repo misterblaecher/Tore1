@@ -1,0 +1,36 @@
+.forum-market-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+.forum-market-tabs .is-active { border-color: #f4c430; color: #f4c430; }
+.forum-market-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 12px; }
+.forum-market { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 16px; border: 1px solid #2a2631; border-radius: 8px; background: #111115; color: #f2f2f2; text-decoration: none; transition: border-color .2s ease; }
+.forum-market:hover, .forum-market:focus-visible { border-color: rgba(244,196,48,.55); }
+.forum-market__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.forum-market__head small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.forum-market .forum-badge { flex: none; }
+.forum-market h3 { flex: 1; margin: 0; font-size: .95rem; line-height: 1.4; overflow-wrap: anywhere; }
+.forum-market small { color: #979297; font-size: .76rem; }
+.forum-market__bar { overflow: hidden; height: 8px; border-radius: 6px; background: #ba1733; }
+.forum-market__bar span { display: block; height: 100%; background: #f4c430; }
+.forum-market__sides { display: flex; justify-content: space-between; margin-top: 8px; font-size: .78rem; }
+.forum-market__sides strong:first-child { color: #f4c430; }
+.forum-market__sides strong:last-child { color: #ee9ba8; }
+.forum-market-picker { max-width: 420px; margin-bottom: 14px; }
+.forum-market-separator { margin: 18px 0; border: 0; border-top: 1px solid #2a2631; }
+.forum-market-side { display: grid; align-content: start; gap: 14px; }
+.forum-market-chart { margin: 18px 0 0; }
+.forum-market-chart svg { display: block; width: 100%; height: 110px; }
+.forum-market-chart line { stroke: #3b3337; stroke-dasharray: 4; vector-effect: non-scaling-stroke; }
+.forum-market-chart polyline { fill: none; stroke: #f4c430; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.forum-market-facts { display: grid; gap: 10px; margin: 0; font-size: .84rem; }
+.forum-market__split ~ .forum-market-facts { margin-top: 18px; }
+.forum-market-facts div { display: flex; justify-content: space-between; gap: 14px; }
+.forum-market-facts dt { color: #979297; }
+.forum-market-facts dd { margin: 0; text-align: right; }
+.forum-market-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.forum-market-choice--yes { border-color: #f4c430; background: #f4c430; color: #17120c; }
+.forum-market-choice--no { background: #ba1733; }
+.forum-market-confirm { display: grid; gap: 12px; padding: 14px; border: 1px solid #51463c; border-radius: 8px; }
+.forum-market-confirm p, .forum-market-rules { margin: 0; font-size: .86rem; line-height: 1.55; overflow-wrap: anywhere; }
+.forum-market-rules { margin-bottom: 10px; white-space: pre-line; }
+.forum-market-choices button:disabled, .forum-market-confirm button:disabled { opacity: .5; cursor: not-allowed; }
+.forum-main .forum-grid-2:has(> .forum-market-side), .forum-main .forum-market-picker + .forum-grid-2 { align-items: start; }
+.forum-form input[type="datetime-local"] { color-scheme: dark; }

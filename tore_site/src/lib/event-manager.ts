@@ -9,7 +9,7 @@ export const EVENT_MODULES = [
   { key: "ticker", label: "En direct", hint: "Commandes, cadeaux et annonces" },
   { key: "broadcast", label: "Annonces", hint: "Les nouvelles de l’organisateur" },
   { key: "music", label: "Musique", hint: "Vote pour les morceaux" },
-  { key: "polymarket", label: "Pronostics", hint: "Les paris de la soirée" },
+  { key: "polymarket", label: "Polymarket", hint: "Répondre OUI ou NON avec ses crédits" },
   { key: "hunt", label: "Chasse au trésor", hint: "Trouver les QR cachés" },
   { key: "battles", label: "Battles", hint: "Affonds en direct" },
   { key: "safety", label: "Sécurité", hint: "Binôme et alerte organisateur" },
