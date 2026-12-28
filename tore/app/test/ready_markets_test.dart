@@ -43,15 +43,15 @@ void main() {
     ));
     await tester.pumpAndSettle();
     expect(find.text('Déjà ouvert'), findsOneWidget);
-    expect(find.text('Ouvrir ce vote'), findsNothing);
+    expect(find.text('OUVRIR CE VOTE'), findsNothing);
 
     await tester.tap(find.text('Un premier cadeau ?'));
     await tester.pumpAndSettle();
-    expect(find.text('Ouvrir ce vote'), findsNothing);
+    expect(find.text('OUVRIR CE VOTE'), findsNothing);
 
     await tester.tap(find.text('Au moins 140 entrées ?'));
     await tester.pumpAndSettle();
-    expect(find.text('Ouvrir ce vote'), findsOneWidget);
+    expect(find.text('OUVRIR CE VOTE'), findsOneWidget);
     expect(find.byTooltip('Changer le seuil'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
