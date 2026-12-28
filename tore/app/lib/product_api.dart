@@ -89,6 +89,15 @@ class ProductApi {
       _dio.post('/events/$eventId/polymarket',
           data: body, options: Options(headers: {'Idempotency-Key': key}));
 
+  /// Votes automatiques proposés pour cette soirée.
+  Future<Json> readyMarkets(int eventId) async =>
+      _map(await _dio.get('/events/$eventId/polymarket/suggestions'));
+
+  Future<void> openReadyMarkets(int eventId, List<Json> items, String key) =>
+      _dio.post('/events/$eventId/polymarket/suggestions',
+          data: {'items': items},
+          options: Options(headers: {'Idempotency-Key': key}));
+
   // Safe Kit
   Future<Json> locations(int eventId) async =>
       _map(await _dio.get('/events/$eventId/safety/location'));

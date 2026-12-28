@@ -19,6 +19,8 @@ export type MarketDetail = Market & {
 };
 export type MarketResponse = { market: MarketDetail; detail: { event_id?: number | null }; my_history: Trade[] };
 export type MarketSettings = { staffCanPlay: boolean; canManage: boolean; metrics: { key: string; label: string }[] };
+export type Suggestion = { key: string; category: string; template: string; threshold: number; editable: boolean; current: number; closesAt: string; closesLabel: string; alreadyOpen: boolean };
+export type SuggestionList = { event: { startsAt: string; endsAt: string }; maxPerRequest: number; items: Suggestion[] };
 export type Position = { market_id: number; question: string; side_totals: { yes: number; no: number }; status: string; resolved_outcome?: string | null };
 
 export const marketPath = (id: number) => `/forum/polymarket/${id}`;
@@ -44,6 +46,8 @@ const REASONS: Record<string, string> = {
   feature_disabled: "Les Picks avec crédits ne sont pas encore ouverts.",
   already_resolved: "Ce marché est déjà clôturé.",
   rate_limited: "Patientez deux minutes avant de créer un autre marché.",
+  threshold_reached: "Un des seuils est déjà atteint. Augmentez-le.",
+  suggestion_unavailable: "Un des votes n’est plus disponible. La liste vient d’être mise à jour.",
   module_off: "Le Polymarket n’est pas activé pour cette soirée.",
   event_paused: "La soirée est en pause : réessayez à la reprise.",
   event_ended: "La soirée est terminée.",

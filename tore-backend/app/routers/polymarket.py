@@ -37,7 +37,7 @@ from app.schemas.polymarket import (
     BetShareOut,
     BetTimelinePointOut,
 )
-from app.services import polymarket_service, prediction_settlement_service, rate_limit_service
+from app.services import polymarket_service, prediction_catalog_service, prediction_settlement_service, rate_limit_service
 from app.services.audit_service import write_audit_log
 from app.services.event_modules_service import polymarket_enabled
 from app.services.feature_policy_service import value_predictions_enabled
@@ -45,6 +45,7 @@ from app.services.p3_common import ensure_event_action_allowed
 
 router = APIRouter()
 _EVENT_CREATE_RATE_LIMIT: dict[str, list] = {}
+MAX_SUGGESTIONS = 10
 
 
 def _runtime_write_guard_for_event(db: Session, event_id: int) -> None:
@@ -592,6 +593,25 @@ def create_event_polymarket_market(
         if db.get(AppUser, resolver_user_id) is None:
             raise polymarket_service.polymarket_error(422, "invalid_market", "Unknown resolver")
 
+    return _open_event_market(
+        db, event_id=event_id, user=user, idem=idem, question=question, market_type=market_type,
+        resolves_at=resolves_at, rules=rules, rule=rule, resolver_user_id=resolver_user_id,
+    )
+
+
+def _open_event_market(
+    db: Session,
+    *,
+    event_id: int,
+    user: AppUser,
+    idem: str,
+    question: str,
+    market_type: str,
+    resolves_at: datetime,
+    rules: str,
+    rule: Optional[tuple[str, int]],
+    resolver_user_id: Optional[str] = None,
+) -> dict:
     bet_payload = BetCreateIn(
         scope="EVENT",
         event_id=event_id,
@@ -611,6 +631,79 @@ def create_event_polymarket_market(
     polymarket_service.audit_polymarket(db, action="polymarket.event.create", user=user, bet=bet, payload={"idempotency_key": idem, "type": market_type})
     db.commit()
     return response
+
+
+def _managed_event(db: Session, event_id: int, user: AppUser) -> Event:
+    _assert_event_polymarket_write_allowed(db, event_id)
+    if not _can_create_or_resolve(db, event_id, user.id):
+        raise HTTPException(status_code=403, detail={"reason": "forbidden", "message": "Missing permission"})
+    event = db.get(Event, event_id)
+    if event is None:
+        raise polymarket_service.polymarket_error(404, "invalid_market", "Event not found")
+    return event
+
+
+@router.get("/events/{event_id}/polymarket/suggestions")
+def list_event_market_suggestions(event_id: int, user: AppUser = Depends(get_current_user), db: Session = Depends(get_db)):
+    event = _managed_event(db, event_id, user)
+    return {
+        "event": {"startsAt": event.starts_at.isoformat(), "endsAt": event.ends_at.isoformat()},
+        "maxPerRequest": MAX_SUGGESTIONS,
+        "items": prediction_catalog_service.suggestions(db, event),
+    }
+
+
+@router.post("/events/{event_id}/polymarket/suggestions")
+def open_event_market_suggestions(
+    event_id: int,
+    payload: dict,
+    idempotency_key: Optional[str] = Header(default=None, alias="Idempotency-Key"),
+    user: AppUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Ouvre plusieurs votes prêts ; un nouvel essai reprend là où il s'était arrêté."""
+    idem = (idempotency_key or "").strip()
+    if not idem or len(idem) > 80:
+        raise polymarket_service.polymarket_error(422, "idempotency_required", "Idempotency-Key required")
+    event = _managed_event(db, event_id, user)
+    rows = payload.get("items")
+    if not isinstance(rows, list) or not 1 <= len(rows) <= MAX_SUGGESTIONS or not all(isinstance(row, dict) for row in rows):
+        raise polymarket_service.polymarket_error(422, "invalid_market", f"1 to {MAX_SUGGESTIONS} items required")
+    keys = [str(row.get("key") or "") for row in rows]
+    if len(set(keys)) != len(keys):
+        raise polymarket_service.polymarket_error(422, "invalid_market", "Duplicate item")
+
+    done = {
+        row.idempotency_key: row.response_json
+        for row in db.query(PolymarketEventIdempotency).filter(
+            PolymarketEventIdempotency.event_id == event_id,
+            PolymarketEventIdempotency.action == "create",
+            PolymarketEventIdempotency.idempotency_key.in_([f"{idem}:{key}" for key in keys]),
+        )
+    }
+    catalog = {item["key"]: item for item in prediction_catalog_service.suggestions(db, event)}
+    todo = []
+    for key, row in zip(keys, rows):
+        if f"{idem}:{key}" in done:
+            continue
+        item = catalog.get(key)
+        if item is None or item["alreadyOpen"]:
+            raise polymarket_service.polymarket_error(409, "suggestion_unavailable", "Suggestion no longer available")
+        threshold = row.get("threshold", item["threshold"]) if item["editable"] else item["threshold"]
+        rule = prediction_settlement_service.parse_rule({"metric": item["metric"], "threshold": threshold})
+        if rule[1] <= item["current"]:
+            raise polymarket_service.polymarket_error(422, "threshold_reached", "Threshold already reached")
+        todo.append((key, item, rule))
+    if todo and not done:
+        _rate_limit_event_create(user.id)
+    for key, item, rule in todo:
+        done[f"{idem}:{key}"] = _open_event_market(
+            db, event_id=event_id, user=user, idem=f"{idem}:{key}",
+            question=item["template"].replace("{n}", str(rule[1])), market_type="OBJECTIVE",
+            resolves_at=datetime.fromisoformat(item["closesAt"]),
+            rules=prediction_settlement_service.rule_text(*rule), rule=rule,
+        )
+    return {"items": [done[f"{idem}:{key}"] for key in keys]}
 
 
 @router.post("/events/{event_id}/polymarket/{market_id}/resolve")
