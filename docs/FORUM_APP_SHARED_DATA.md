@@ -39,6 +39,11 @@ existant du portail garde ensuite le dernier mot. `GET /forum/polymarket` ne
 liste que les marchés globaux et ceux des soirées publiques publiées. Les Picks
 restent fermés tant que `TORE_VALUE_PREDICTIONS_ENABLED` n'est pas actif.
 
+Votes prêts : `GET/POST /events/{id}/polymarket/suggestions` alimente l'app et
+le Forum. Le catalogue est dans `services/prediction_catalog_service.py`, les
+compteurs dans `prediction_settlement_service.py`. Seul ce qui se passe avant
+la clôture compte, même si le résultat est calculé plus tard.
+
 Module Comités de l'app : chaque structure de type comité, cercle ou ordre y
 apparaît (`committees.organization_id`, `services/committee_bridge.py`). Nom,
 membres et rôles viennent de la structure ; baptême et glossaire restent dans

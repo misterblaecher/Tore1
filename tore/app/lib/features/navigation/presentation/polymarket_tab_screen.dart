@@ -13,6 +13,7 @@ import '../../polymarket/create_market_screen.dart';
 import '../../polymarket/market_card.dart';
 import '../../polymarket/my_positions_screen.dart';
 import '../../polymarket/polymarket_models.dart';
+import '../../polymarket/ready_markets_screen.dart';
 
 /// Filtres du hub (roadmap UI USER, § 11 « Polymarket GLOBAL »).
 enum MarketFilter {
@@ -186,12 +187,12 @@ class _OrganizerPanel extends ConsumerWidget {
           child: Column(
             children: [
               DaButton.outlineGold(
-                label: 'Créer un marché',
+                label: 'Ajouter des votes',
                 icon: Icons.add,
                 onPressed: () async {
                   final created = await Navigator.of(context).push<bool>(
                     MaterialPageRoute(
-                      builder: (_) => CreateMarketScreen(eventId: eventId),
+                      builder: (_) => ReadyMarketsScreen(eventId: eventId),
                     ),
                   );
                   if (created == true) onCreated();

@@ -12,7 +12,7 @@ passages simultanés ne paient donc jamais deux fois.
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any, Optional
 
 from fastapi import HTTPException
@@ -25,35 +25,94 @@ from models import (
     BetDispute,
     BetPosition,
     BetResolutionLog,
+    EntryScanLog,
     Event,
+    EventBattleRound,
+    EventBattleVote,
+    EventHunt,
+    EventHuntClaim,
+    EventInterest,
     EventJoin,
+    EventMusicSuggestion,
+    EventMusicVote,
     EventPredictionSettings,
     EventRuntimeState,
     Order,
     PredictionRule,
+    WalletGift,
 )
 
 METRIC_LABELS = {
     "entries": "entrées validées à la porte",
     "participants": "participants ayant rejoint la soirée dans l'app",
+    "interested": "personnes intéressées par la soirée",
     "orders": "commandes passées (hors annulations)",
+    "buyers": "personnes ayant commandé dans l'app",
+    "rush": "commandes passées en une heure (meilleure heure de la soirée)",
+    "suggestions": "morceaux proposés",
+    "music_votes": "votes pour la musique",
+    "music_voters": "personnes ayant voté pour la musique",
+    "hunt_finds": "QR cachés trouvés",
+    "hunters": "personnes ayant trouvé un QR caché",
+    "battle_players": "joueurs de battles",
+    "gifts": "cadeaux envoyés en crédits",
+    "givers": "personnes ayant offert des crédits",
 }
 
 
-def metric_value(db: Session, event_id: int, metric: str) -> int:
-    if metric == "entries":
-        from app.services.entry_service import accepted_count
+def _best_hour(times: list[datetime]) -> int:
+    best = first = 0
+    for last, at in enumerate(times):
+        while at - times[first] >= timedelta(hours=1):
+            first += 1
+        best = max(best, last - first + 1)
+    return best
 
-        return int(accepted_count(db, event_id))
+
+def metric_value(db: Session, event_id: int, metric: str, *, until: Optional[datetime] = None) -> int:
+    """Compteur de la soirée ; ``until`` ignore ce qui arrive après la clôture."""
+
+    def count(what, moment, *where) -> int:
+        query = db.query(func.count(what)).filter(*where)
+        if until is not None:
+            query = query.filter(moment <= until)
+        return int(query.scalar() or 0)
+
+    valid_order = (Order.event_id == event_id, func.upper(Order.status).notin_(["CANCELLED", "CANCELED"]))
+    hunt = EventHuntClaim.hunt_id.in_(select(EventHunt.id).where(EventHunt.event_id == event_id))
+    battle = EventBattleVote.round_id.in_(select(EventBattleRound.id).where(EventBattleRound.event_id == event_id))
+    if metric == "entries":
+        return count(EntryScanLog.id, EntryScanLog.created_at, EntryScanLog.event_id == event_id, EntryScanLog.decision == "ACCEPT")
     if metric == "participants":
-        query = db.query(func.count(func.distinct(EventJoin.user_id))).filter(EventJoin.event_id == event_id)
-    elif metric == "orders":
-        query = db.query(func.count(Order.id)).filter(
-            Order.event_id == event_id, func.upper(Order.status).notin_(["CANCELLED", "CANCELED"])
-        )
-    else:
-        raise HTTPException(status_code=422, detail={"reason": "invalid_rule", "message": "Unknown metric"})
-    return int(query.scalar() or 0)
+        return count(EventJoin.user_id.distinct(), EventJoin.joined_at, EventJoin.event_id == event_id)
+    if metric == "interested":
+        return count(EventInterest.id, EventInterest.created_at, EventInterest.event_id == event_id)
+    if metric == "orders":
+        return count(Order.id, Order.created_at, *valid_order)
+    if metric == "buyers":
+        return count(Order.user_id.distinct(), Order.created_at, *valid_order)
+    if metric == "rush":
+        query = db.query(Order.created_at).filter(*valid_order)
+        if until is not None:
+            query = query.filter(Order.created_at <= until)
+        return _best_hour([at for (at,) in query.order_by(Order.created_at)])
+    if metric == "suggestions":
+        return count(EventMusicSuggestion.id, EventMusicSuggestion.created_at, EventMusicSuggestion.event_id == event_id)
+    if metric == "music_votes":
+        return count(EventMusicVote.id, EventMusicVote.created_at, EventMusicVote.event_id == event_id)
+    if metric == "music_voters":
+        return count(EventMusicVote.user_id.distinct(), EventMusicVote.created_at, EventMusicVote.event_id == event_id)
+    if metric == "hunt_finds":
+        return count(EventHuntClaim.id, EventHuntClaim.claimed_at, hunt)
+    if metric == "hunters":
+        return count(EventHuntClaim.user_id.distinct(), EventHuntClaim.claimed_at, hunt)
+    if metric == "battle_players":
+        return count(EventBattleVote.user_id.distinct(), EventBattleVote.created_at, battle)
+    if metric == "gifts":
+        return count(WalletGift.id, WalletGift.created_at, WalletGift.event_id == event_id)
+    if metric == "givers":
+        return count(WalletGift.from_user_id.distinct(), WalletGift.created_at, WalletGift.event_id == event_id)
+    raise HTTPException(status_code=422, detail={"reason": "invalid_rule", "message": "Unknown metric"})
 
 
 def parse_rule(raw: Any) -> Optional[tuple[str, int]]:
@@ -146,7 +205,7 @@ def settle_due_markets(db: Session, *, event_id: Optional[int] = None, bet_id: O
             if rule is None or bet.event_id is None or bet.deadline_at > now:
                 db.rollback()
                 continue
-            rule.observed_value = metric_value(db, bet.event_id, rule.metric)
+            rule.observed_value = metric_value(db, bet.event_id, rule.metric, until=bet.deadline_at)
             rule.observed_at = now
             bet.status = "RESOLVED_PENDING"
             bet.resolved_outcome = "YES" if rule.observed_value >= rule.threshold else "NO"

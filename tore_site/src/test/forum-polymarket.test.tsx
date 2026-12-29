@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ForumMarketPage from "@/pages/ForumMarket";
 import ForumPolymarketPage from "@/pages/ForumPolymarket";
+import { ReadyMarkets } from "@/components/forum/ReadyMarkets";
 import { EventMarketsCard } from "@/components/forum/EventMarketsCard";
 import { apiFetch, ApiError } from "@/lib/api";
 import { estimatedReward } from "@/lib/polymarket";
@@ -72,6 +73,26 @@ describe("Polymarket du Forum", () => {
     fireEvent.change(screen.getByLabelText("Raison"), { target: { value: "Compteur à 150" } });
     fireEvent.click(screen.getByRole("button", { name: "Valider le résultat" }));
     await waitFor(() => expect(writes()[0]?.[0]).toBe("/events/3/polymarket/7/resolve"));
+  });
+
+  it("opens several ready votes in one request", async () => {
+    mockApi();
+    const item = { category: "Affluence", current: 5, closesAt: "2099-01-01T20:00:00", closesLabel: "à minuit", alreadyOpen: false, editable: true };
+    const data = { event: { startsAt: "2099-01-01T18:00:00", endsAt: "2099-01-02T02:00:00" }, maxPerRequest: 10, items: [
+      { ...item, key: "a", template: "Au moins {n} entrées ?", threshold: 100 },
+      { ...item, key: "b", template: "Complet ({n}) ?", threshold: 200, editable: false },
+      { ...item, key: "c", template: "Déjà là {n} ?", threshold: 10, alreadyOpen: true },
+    ] };
+    render(<ReadyMarkets path="/events/3/polymarket" data={data} onOpened={() => undefined} />);
+    expect(screen.getByRole("checkbox", { name: /Déjà là/ })).toBeDisabled();
+    fireEvent.click(screen.getByRole("checkbox", { name: /Au moins/ })); fireEvent.click(screen.getByRole("checkbox", { name: /Complet/ }));
+    fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "5" } });
+    expect(screen.getByRole("button", { name: "Ouvrir 2 votes" })).toBeDisabled();
+    fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "80" } });
+    fireEvent.click(screen.getByRole("button", { name: "Ouvrir 2 votes" }));
+    await screen.findByText("2 votes sont ouverts.");
+    expect(writes()).toHaveLength(1);
+    expect(JSON.parse(String(writes()[0][1]?.body))).toEqual({ items: [{ key: "a", threshold: 80 }, { key: "b", threshold: 200 }] });
   });
 
   it("shows nothing on an event whose module is off", async () => {

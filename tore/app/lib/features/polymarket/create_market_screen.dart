@@ -23,6 +23,9 @@ enum MarketKind {
   final String help;
 }
 
+String _capitalized(String text) =>
+    text.isEmpty ? text : text[0].toUpperCase() + text.substring(1);
+
 /// Création d'un marché de soirée par son organisateur.
 class CreateMarketScreen extends ConsumerStatefulWidget {
   const CreateMarketScreen({super.key, required this.eventId});
@@ -150,9 +153,7 @@ class _CreateMarketScreenState extends ConsumerState<CreateMarketScreen> {
                   padding: const EdgeInsets.all(12),
                   highlight: row['key'] == metric,
                   onTap: () => setState(() => _metric = row['key'] as String),
-                  child: Text('Nombre d’${row['label']}'
-                      .replaceFirst('d’participants', 'de participants')
-                      .replaceFirst('d’commandes', 'de commandes')),
+                  child: Text(_capitalized('${row['label']}')),
                 ),
               ),
             TextField(

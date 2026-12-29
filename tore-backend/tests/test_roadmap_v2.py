@@ -178,7 +178,9 @@ def test_objective_market_resolves_itself_then_pays_once(client, db):
     market_id = _market(client, admin, event_id, rule={"metric": "participants", "threshold": 2})
     assert _pick(client, alice, event_id, market_id, "YES", 30).status_code == 200
     assert _pick(client, bob, event_id, market_id, "NO", 10).status_code == 200
-    db.add_all([EventJoin(event_id=event_id, user_id=alice_id), EventJoin(event_id=event_id, user_id=bob_id)])
+    # Seules les participations antérieures à la clôture comptent.
+    joined = now_utc() - timedelta(minutes=5)
+    db.add_all([EventJoin(event_id=event_id, user_id=user_id, joined_at=joined) for user_id in (alice_id, bob_id)])
     db.commit()
 
     url = f"/polymarket/markets/{market_id}"

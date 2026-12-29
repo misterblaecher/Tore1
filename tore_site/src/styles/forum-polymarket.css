@@ -34,3 +34,15 @@
 .forum-market-choices button:disabled, .forum-market-confirm button:disabled { opacity: .5; cursor: not-allowed; }
 .forum-main .forum-grid-2:has(> .forum-market-side), .forum-main .forum-market-picker + .forum-grid-2 { align-items: start; }
 .forum-form input[type="datetime-local"] { color-scheme: dark; }
+.forum-ready { display: grid; gap: 14px; }
+.forum-ready > p { margin: 0; }
+.forum-ready fieldset { display: grid; min-width: 0; margin: 0; padding: 0; border: 0; }
+.forum-ready legend { padding: 0 0 4px; color: #f4c430; font-size: .8rem; font-weight: 800; }
+.forum-ready__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid #2a2631; }
+.forum-ready__row label { display: flex; flex: 1; align-items: flex-start; gap: 10px; min-width: 0; padding: 10px 0; font-size: .86rem; line-height: 1.4; cursor: pointer; }
+.forum-ready__row input[type="checkbox"] { flex: none; width: 18px; height: 18px; margin: 1px 0 0; accent-color: #f4c430; color-scheme: dark; }
+.forum-ready__row small { display: block; margin-top: 2px; color: #979297; font-size: .75rem; }
+.forum-ready__row input[type="number"] { width: 88px; padding: 8px; border: 1px solid #3b3337; border-radius: 7px; background: #17151a; color: #fff; font: inherit; font-size: .9rem; }
+.forum-ready button:disabled { opacity: .5; cursor: not-allowed; }
+.forum-ready > .forum-button { position: sticky; bottom: 12px; z-index: 2; }
+.forum-ready > .forum-button:disabled { opacity: 1; border-color: #3b3337; background: #242027; color: #979297; }

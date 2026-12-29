@@ -1,5 +1,6 @@
 import { ReactNode, useEffect, useRef, useState } from "react";
 import { ImagePlus } from "lucide-react";
+import { DateField, DayShortcuts, TimeField } from "@/components/forum/DateTimeFields";
 import { EventModules } from "@/components/forum/EventModules";
 import { VenuePicker } from "@/components/forum/VenuePicker";
 import { eventDates, EventDraft, EVENT_TEMPLATES } from "@/lib/event-page";
@@ -18,6 +19,8 @@ export function EventPageForm({ value, onChange, organizer, structure, coverUrl,
   // Une adresse peut arriver après coup : elle complète la dernière saisie, sans l’écraser.
   const latest = useRef(value); latest.current = value;
   const set = (changes: Partial<EventDraft>) => { latest.current = { ...latest.current, ...changes }; onChange(latest.current); };
+  // Avancer le premier jour ne doit pas laisser le dernier jour derrière lui.
+  const setDay = (date: string) => set({ date, endDate: value.endDate && value.endDate < date ? date : value.endDate });
   const [preview, setPreview] = useState<string | null>(null);
   useEffect(() => {
     if (!poster) { setPreview(null); return; }
@@ -38,10 +41,11 @@ export function EventPageForm({ value, onChange, organizer, structure, coverUrl,
     </section>
     <section className="forum-public-grid">
       <article className="forum-card"><h2>Quand</h2>
-        <label>Date<input required type="date" value={value.date} onChange={(e) => set({ date: e.target.value })} /></label>
-        <div className="forum-fields"><label>Début<input required type="time" value={value.startTime} onChange={(e) => set({ startTime: e.target.value })} /></label><label>Fin<input required type="time" value={value.endTime} onChange={(e) => set({ endTime: e.target.value })} /></label></div>
+        <DayShortcuts value={value.date} onChange={setDay} />
+        <DateField label="Date" value={value.date} onChange={setDay} />
+        <div className="forum-fields"><TimeField label="Début" value={value.startTime} onChange={(startTime) => set({ startTime })} /><TimeField label="Fin" value={value.endTime} from={value.endDate ? undefined : value.startTime || undefined} onChange={(endTime) => set({ endTime })} /></div>
         <label className="is-check"><input type="checkbox" checked={Boolean(value.endDate)} disabled={!value.date} onChange={(e) => set({ endDate: e.target.checked ? value.date : "" })} />Dure plusieurs jours</label>
-        {value.endDate ? <label>Dernier jour<input type="date" required min={value.date} value={value.endDate} onChange={(e) => set({ endDate: e.target.value || value.date })} /></label> : null}
+        {value.endDate ? <DateField label="Dernier jour" min={value.date} value={value.endDate} onChange={(endDate) => set({ endDate })} /> : null}
         {hint ? <p className="forum-muted" role="status">{hint}</p> : null}
       </article>
       <article className="forum-card"><h2>Entrée</h2>
