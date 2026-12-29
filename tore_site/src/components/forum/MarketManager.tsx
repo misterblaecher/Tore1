@@ -36,7 +36,7 @@ function EventMarkets({ slug, eventId }: { slug: string; eventId: number }) {
   const path = `/events/${eventId}/polymarket`;
   const markets = useLiveResource<{ items: Market[] }>(path);
   const settings = useLiveResource<MarketSettings>(`${path}/settings`);
-  const ready = useLiveResource<SuggestionList>(settings.data?.canManage ? `${path}/suggestions` : null);
+  const ready = useLiveResource<SuggestionList>(settings.data?.canManage && !settings.data.isEnded ? `${path}/suggestions` : null);
   const refresh = () => { markets.reload(); ready.reload(); };
   const toggle = useStructureWrite(); const [custom, setCustom] = useState(false);
   if (markets.error instanceof ApiError && markets.error.message.includes("module_off")) return <section className="forum-card">
@@ -48,7 +48,9 @@ function EventMarkets({ slug, eventId }: { slug: string; eventId: number }) {
       {markets.error ? <div className="forum-alert" role="alert">{marketError(markets.error)}</div> : null}
       {markets.data?.items.length ? <MarketList items={markets.data.items} /> : markets.data ? <div className="forum-empty">Aucun vote pour l’instant.</div> : markets.loading ? <div className="forum-empty">Chargement des marchés…</div> : null}
     </section>
-    {settings.data?.canManage ? <section className="forum-card">
+    {settings.data?.canManage && settings.data.isEnded ? <section className="forum-card">
+      <h2>Soirée terminée</h2><p className="forum-muted">Vous ne pouvez plus ouvrir de vote. Ouvrez un marché de la liste pour donner son résultat ou l’annuler.</p>
+    </section> : settings.data?.canManage ? <section className="forum-card">
       <h2>Nouveaux votes</h2>
       <div className="forum-chips" role="group" aria-label="Type de vote" style={{ marginBottom: 16 }}><button type="button" aria-pressed={!custom} onClick={() => setCustom(false)}>Votes prêts</button><button type="button" aria-pressed={custom} onClick={() => setCustom(true)}>Ma question</button></div>
       {custom ? <CreateMarket path={path} metrics={settings.data.metrics} event={ready.data?.event} onCreated={refresh} />

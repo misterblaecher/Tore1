@@ -18,7 +18,7 @@ export type MarketDetail = Market & {
   autoRule?: { label: string; threshold: number; observed?: number | null } | null;
 };
 export type MarketResponse = { market: MarketDetail; detail: { event_id?: number | null }; my_history: Trade[] };
-export type MarketSettings = { staffCanPlay: boolean; canManage: boolean; metrics: { key: string; label: string }[] };
+export type MarketSettings = { staffCanPlay: boolean; canManage: boolean; isEnded?: boolean; metrics: { key: string; label: string }[] };
 export type Suggestion = { key: string; category: string; template: string; threshold: number; editable: boolean; current: number; closesAt: string; closesLabel: string; alreadyOpen: boolean };
 export type SuggestionList = { event: { startsAt: string; endsAt: string }; maxPerRequest: number; items: Suggestion[] };
 export type Position = { market_id: number; question: string; side_totals: { yes: number; no: number }; status: string; resolved_outcome?: string | null };

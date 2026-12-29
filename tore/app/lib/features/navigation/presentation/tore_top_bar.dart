@@ -59,7 +59,7 @@ class ToreTopBar extends ConsumerWidget {
                 children: [
                   DaIconBox(
                     icon: Icons.notifications_none_rounded,
-                    tooltip: 'Invitations',
+                    tooltip: 'Notifications',
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute(
                           builder: (_) => const InvitationCenterScreen()),

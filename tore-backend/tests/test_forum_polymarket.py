@@ -3,7 +3,7 @@
 from datetime import timedelta
 
 from db import get_session, now_utc
-from models import EventConfig, EventModuleConfig
+from models import Event, EventConfig, EventModuleConfig, OrganizationMembership
 from tests.test_event_manager_cohosting import _guest, _headers, _structure, client, setup_function  # noqa: F401
 
 
@@ -122,3 +122,46 @@ def test_public_hub_filters_by_type():
     _publish(token, slug, event_id)
     assert len(client.get("/forum/polymarket?type=objective").json()["items"]) == 1
     assert client.get("/forum/polymarket?type=subjective").json()["items"] == []
+
+
+def test_organizer_closes_markets_after_the_event_but_opens_none():
+    token, _ = _guest("Orga")
+    slug = _structure(token, "Comité Clôture", "cloture-structure")["slug"]
+    event_id = _event(token, slug, polymarket=True)
+    market = _market(token, event_id)
+    assert market.status_code == 200, market.text
+    with get_session() as db:
+        db.get(Event, event_id).ends_at = now_utc() - timedelta(minutes=5)
+        db.commit()
+
+    settings = client.get(f"/events/{event_id}/polymarket/settings", headers=_headers(token)).json()
+    assert settings["canManage"] is True
+    assert settings["isEnded"] is True
+    # Un nouvel essai de la même création renvoie la même réponse, sans doublon.
+    assert _market(token, event_id).json() == market.json()
+    late = _market(token, event_id, "market-late")
+    assert late.status_code == 423
+    assert late.json()["detail"]["reason"] == "event_ended"
+    assert client.get(f"/events/{event_id}/polymarket/suggestions", headers=_headers(token)).status_code == 423
+
+    resolve = f"/events/{event_id}/polymarket/{market.json()['id']}/resolve"
+    body = {"outcome": "VOID", "reason": "Soirée terminée"}
+    stranger, _ = _guest("Curieux")
+    assert client.post(resolve, json=body, headers=_headers(stranger, "close-0")).status_code == 403
+    closed = client.post(resolve, json=body, headers=_headers(token, "close-1"))
+    assert closed.status_code == 200, closed.text
+
+
+def test_scan_role_still_ends_with_the_event():
+    from app.legacy.monolith import resolve_event_role
+
+    token, _ = _guest("Orga")
+    slug = _structure(token, "Comité Scan", "scan-structure")["slug"]
+    event_id = _event(token, slug, polymarket=True)
+    with get_session() as db:
+        event = db.get(Event, event_id)
+        event.ends_at = now_utc() - timedelta(minutes=5)
+        db.commit()
+        owner_id = db.query(OrganizationMembership).filter_by(organization_id=int(event.host_id)).one().user_id
+        assert resolve_event_role(db, owner_id, event_id) == "guest"
+        assert resolve_event_role(db, owner_id, event_id, include_ended=True) == "admin"

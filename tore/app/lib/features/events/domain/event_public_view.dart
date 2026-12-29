@@ -34,6 +34,7 @@ class EventPublicView {
     this.lng,
     this.mapUrl,
     this.forumUrl,
+    this.isEnded = false,
   });
 
   final int id;
@@ -70,6 +71,9 @@ class EventPublicView {
 
   /// Page de la soirée sur le Forum, absente tant qu'elle n'est pas publique.
   final String? forumUrl;
+
+  /// Soirée passée : la page reste lisible, mais on ne peut plus rejoindre.
+  final bool isEnded;
 
   String? get imageUrl => bannerUrl ?? thumbnailUrl;
 
@@ -124,6 +128,7 @@ class EventPublicView {
       lng: (venue['lng'] as num?)?.toDouble(),
       mapUrl: _httpUrl(venue['mapUrl']),
       forumUrl: _httpUrl(links['forumUrl']),
+      isEnded: flags['isEnded'] == true,
     );
   }
 

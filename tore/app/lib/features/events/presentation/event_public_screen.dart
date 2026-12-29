@@ -207,29 +207,33 @@ class _EventPublicScreenState extends ConsumerState<EventPublicScreen> {
           const SizedBox(height: 8),
           Text('Host: ${event.hostName ?? '-'}'),
           Text('Lieu: ${event.venueName ?? '-'}'),
-          Text('State: ${event.eventState}'),
+          Text(event.isEnded
+              ? 'Cette soirée est terminée.'
+              : 'State: ${event.eventState}'),
           if (_error != null)
             Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(_error!,
                     style: const TextStyle(color: Colors.redAccent))),
           const Spacer(),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              onPressed: _joining ? null : _join,
-              child: Text(_joining ? 'Rejoindre…' : 'Rejoindre'),
+          if (!event.isEnded) ...[
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: _joining ? null : _join,
+                child: Text(_joining ? 'Rejoindre…' : 'Rejoindre'),
+              ),
             ),
-          ),
-          const SizedBox(height: 8),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              onPressed: _shareEventLink,
-              icon: const Icon(Icons.share_outlined),
-              label: const Text('Copier / Partager lien'),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: _shareEventLink,
+                icon: const Icon(Icons.share_outlined),
+                label: const Text('Copier / Partager lien'),
+              ),
             ),
-          ),
+          ],
           if (event.forumUrl != null) ...[
             const SizedBox(height: 8),
             SizedBox(
@@ -242,7 +246,7 @@ class _EventPublicScreenState extends ConsumerState<EventPublicScreen> {
             ),
           ],
           const SizedBox(height: 8),
-          FutureBuilder<Map<String, dynamic>>(
+          if (!event.isEnded) FutureBuilder<Map<String, dynamic>>(
             future: ref.read(apiProvider).getEventShareV1(widget.eventId),
             builder: (context, snap) {
               final code = (snap.data?['event_code'] ?? '').toString();

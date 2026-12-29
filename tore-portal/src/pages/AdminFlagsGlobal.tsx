@@ -1,32 +1,47 @@
 import { useEffect, useState } from 'react'
 import Layout from '../ui/Layout'
 import { api } from '../lib/api'
+import { InlineAlert } from '../lib/ui'
 
 type FlagRow = { key: string; enabled: boolean; reason: string }
 
 export default function AdminFlagsGlobal() {
   const [flags, setFlags] = useState<FlagRow[]>([])
+  const [error, setError] = useState<string | null>(null)
 
   async function load() {
-    const data = await api<{ items: FlagRow[] }>('/admin/flags')
-    setFlags(data.items)
+    setError(null)
+    try {
+      const data = await api<{ items: FlagRow[] }>('/admin/flags')
+      setFlags(data.items)
+    } catch (e: any) {
+      setError(e?.message ?? 'Chargement impossible')
+    }
   }
 
   useEffect(() => {
-    load().catch(console.error)
+    void load()
   }, [])
 
   async function save(flag: FlagRow) {
-    await api('/admin/flags', {
-      method: 'PUT',
-      headers: { 'Idempotency-Key': `flag-${flag.key}-${Date.now()}` },
-      body: JSON.stringify(flag),
-    })
+    if (!window.confirm(`${flag.enabled ? 'Activer' : 'Désactiver'} « ${flag.key} » pour tout TORÈ ?`)) return
+    setError(null)
+    try {
+      await api('/admin/flags', {
+        method: 'PUT',
+        headers: { 'Idempotency-Key': `flag-${flag.key}-${Date.now()}` },
+        body: JSON.stringify(flag),
+      })
+    } catch (e: any) {
+      setError(e?.message ?? 'Enregistrement impossible')
+      return
+    }
     await load()
   }
 
   return (
-    <Layout title="Admin Flags Global">
+    <Layout title="Interrupteurs globaux">
+      {error ? <InlineAlert tone="error">{error}</InlineAlert> : null}
       <button onClick={load}>Refresh</button>
       <ul>
         {flags.map((f) => (

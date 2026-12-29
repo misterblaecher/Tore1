@@ -1294,9 +1294,13 @@ def _role_rank(role: str) -> int:
     return 1
 
 
-def resolve_event_role(db: Session, user_id: str, event_id: int) -> str:
+def resolve_event_role(db: Session, user_id: str, event_id: int, *, include_ended: bool = False) -> str:
+    """Rôle sur la soirée. Après sa fin tout le monde redevient « guest », sauf si
+    `include_ended` : à réserver aux actions de clôture, jamais au scan ni au bar."""
     event = db.get(Event, event_id)
-    if event is None or (event.ends_at is not None and event.ends_at <= now_utc()):
+    if event is None:
+        return "guest"
+    if not include_ended and event.ends_at is not None and event.ends_at <= now_utc():
         return "guest"
     if event.host_type == "user" and event.host_id == user_id:
         return "admin"
@@ -4929,13 +4933,21 @@ def _bar_status_from_events(now: datetime, events: list[Event]) -> str | None:
     return "CLOSED"
 
 
-def _is_public_event_available(event: Event, *, now: Optional[datetime] = None) -> bool:
-    current = now or now_utc()
+def _is_public_event_ended(event: Event, *, now: Optional[datetime] = None) -> bool:
+    return event.ends_at is not None and event.ends_at < (now or now_utc())
+
+
+def _is_public_event_viewable(event: Event) -> bool:
+    """Page lisible par tous, y compris une fois la soirée terminée."""
     return (
         (event.visibility or "PRIVATE").upper() == "PUBLIC"
         and (event.publication_status or "DRAFT").upper() == "PUBLISHED"
-        and (event.ends_at is None or event.ends_at >= current)
     )
+
+
+def _is_public_event_available(event: Event, *, now: Optional[datetime] = None) -> bool:
+    """Soirée publique que l'on peut encore rejoindre ou partager."""
+    return _is_public_event_viewable(event) and not _is_public_event_ended(event, now=now)
 
 
 @app.get("/bars")
@@ -5823,7 +5835,8 @@ def _event_public_payload(db: Session, event: Event) -> dict[str, Any]:
             "forumUrl": _forum_event_url(event),
         },
         "flags": {
-            "canJoin": runtime_state not in {"CLOSED", "FROZEN"},
+            "canJoin": runtime_state not in {"CLOSED", "FROZEN"} and not _is_public_event_ended(event),
+            "isEnded": _is_public_event_ended(event),
         },
     }
 
@@ -5849,7 +5862,7 @@ def get_event_public(event_id: int, db: Session = Depends(get_db)):
     event = db.get(Event, event_id)
     if event is None:
         raise HTTPException(status_code=404, detail="Event not found")
-    if not _is_public_event_available(event):
+    if not _is_public_event_viewable(event):
         raise HTTPException(status_code=404, detail={"reason": "public_event_not_available"})
     return _event_public_payload(db, event)
 
@@ -9045,7 +9058,7 @@ def resolve_open_link(
         event = db.get(Event, target_id)
         if event is None:
             raise HTTPException(status_code=404, detail="Event not found")
-        if not _is_public_event_available(event):
+        if not _is_public_event_viewable(event):
             if user is None:
                 raise HTTPException(status_code=404, detail={"reason": "public_event_not_available"})
             try:

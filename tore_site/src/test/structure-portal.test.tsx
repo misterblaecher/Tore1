@@ -27,6 +27,14 @@ describe("Structure public portal", () => {
     expect(screen.queryByRole("link", { name: /Site web/ })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Soirée du cercle/ })).toHaveAttribute("href", "/forum/events/soiree-du-cercle-42");
   });
+  it("shows each counter from its own block, never a misleading « Privé »", async () => {
+    mount();
+    expect(await screen.findByText("soirées à venir")).toBeInTheDocument();
+    expect(screen.queryByText("Privé")).not.toBeInTheDocument();
+    // Membres privés et galerie masquée : pas de compteur.
+    expect(screen.queryByText("membres")).not.toBeInTheDocument();
+    expect(screen.queryByText("albums publiés")).not.toBeInTheDocument();
+  });
   it("links public events to their canonical public page", async () => {
     mount();
     expect(await screen.findByRole("link", { name: /Soirée du cercle/ })).toHaveAttribute("href", "/forum/events/soiree-du-cercle-42");

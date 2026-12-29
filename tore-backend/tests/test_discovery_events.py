@@ -216,11 +216,28 @@ def test_event_detail_exposes_real_pricing_access_and_bar_metadata():
     assert payload["venue"]["city"] == "Liege"
 
 
-def test_all_anonymous_event_reads_hide_private_draft_and_ended_rows():
+def test_ended_public_event_stays_readable_but_closed():
+    """Un lien déjà partagé reste lisible après la soirée, sans permettre de rejoindre."""
+    seeded = _seed_discovery_events()
+    client = TestClient(app)
+    ended_id = seeded["ended_id"]
+
+    page = client.get(f"/events/{ended_id}/public")
+    assert page.status_code == 200
+    assert page.json()["flags"] == {"canJoin": False, "isEnded": True}
+    assert client.get(f"/open?type=event&id={ended_id}").status_code == 200
+    # Le code d'accès n'est plus distribué une fois la soirée finie.
+    assert client.get(f"/events/{ended_id}/share").status_code == 404
+
+    live = client.get(f"/events/{seeded['event_id']}/public").json()["flags"]
+    assert live == {"canJoin": True, "isEnded": False}
+
+
+def test_all_anonymous_event_reads_hide_private_and_draft_rows():
     seeded = _seed_discovery_events()
     client = TestClient(app)
 
-    for event_id in (seeded["private_id"], seeded["draft_id"], seeded["ended_id"]):
+    for event_id in (seeded["private_id"], seeded["draft_id"]):
         assert client.get(f"/events/{event_id}/public").status_code == 404
         assert client.get(f"/events/{event_id}/share").status_code == 404
         assert client.get(f"/open?type=event&id={event_id}").status_code == 404

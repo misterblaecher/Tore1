@@ -93,7 +93,17 @@ def _can_create_or_resolve(db: Session, event_id: int, user_id: str) -> bool:
     if staff and staff.revoked_at is None and (staff.role or "").lower() == "admin":
         return True
     # Les responsables de la structure organisatrice gèrent aussi ses marchés.
-    return resolve_event_role(db, user_id, event_id) == "admin"
+    # Ils gardent la main après la fin : les votes se clôturent souvent à ce moment-là.
+    return resolve_event_role(db, user_id, event_id, include_ended=True) == "admin"
+
+
+def _event_has_ended(event: Optional[Event]) -> bool:
+    return event is not None and event.ends_at is not None and event.ends_at <= now_utc()
+
+
+def _assert_event_accepts_new_markets(db: Session, event_id: int) -> None:
+    if _event_has_ended(db.get(Event, event_id)):
+        raise HTTPException(status_code=423, detail={"reason": "event_ended", "code": "EVENT_ENDED", "message": "Event is ended"})
 
 
 def _rate_limit_event_create(user_id: str) -> None:
@@ -508,6 +518,7 @@ def get_event_prediction_settings(event_id: int, user: AppUser = Depends(get_cur
     return {
         "staffCanPlay": True if row is None else bool(row.staff_can_play),
         "canManage": _can_create_or_resolve(db, event_id, user.id),
+        "isEnded": _event_has_ended(db.get(Event, event_id)),
         "metrics": [{"key": key, "label": label} for key, label in prediction_settlement_service.METRIC_LABELS.items()],
     }
 
@@ -568,6 +579,7 @@ def create_event_polymarket_market(
     if existing:
         return existing.response_json
 
+    _assert_event_accepts_new_markets(db, event_id)
     _rate_limit_event_create(user.id)
 
     question = str(payload.get("question") or "").strip()
@@ -646,6 +658,7 @@ def _managed_event(db: Session, event_id: int, user: AppUser) -> Event:
 @router.get("/events/{event_id}/polymarket/suggestions")
 def list_event_market_suggestions(event_id: int, user: AppUser = Depends(get_current_user), db: Session = Depends(get_db)):
     event = _managed_event(db, event_id, user)
+    _assert_event_accepts_new_markets(db, event_id)
     return {
         "event": {"startsAt": event.starts_at.isoformat(), "endsAt": event.ends_at.isoformat()},
         "maxPerRequest": MAX_SUGGESTIONS,
@@ -694,6 +707,8 @@ def open_event_market_suggestions(
         if rule[1] <= item["current"]:
             raise polymarket_service.polymarket_error(422, "threshold_reached", "Threshold already reached")
         todo.append((key, item, rule))
+    if todo:
+        _assert_event_accepts_new_markets(db, event_id)
     if todo and not done:
         _rate_limit_event_create(user.id)
     for key, item, rule in todo:
