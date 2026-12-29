@@ -58,33 +58,14 @@ class _InvitationCenterScreenState
   Widget build(BuildContext context) {
     final invitations = ref.watch(operationalInvitationsProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Invitations opérationnelles')),
+      appBar: AppBar(title: const Text('Notifications')),
       body: RefreshIndicator(
         onRefresh: () async =>
             ref.refresh(operationalInvitationsProvider.future),
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            TextField(
-              controller: _tokenController,
-              autocorrect: false,
-              decoration: const InputDecoration(
-                labelText: 'Jeton reçu',
-                helperText:
-                    'Le serveur vérifie le compte cible et l’expiration.',
-              ),
-            ),
-            const SizedBox(height: 12),
-            FilledButton.icon(
-              onPressed: _accepting ? null : _accept,
-              icon: _accepting
-                  ? const SizedBox.square(
-                      dimension: 18, child: CircularProgressIndicator())
-                  : const Icon(Icons.verified_user_outlined),
-              label: const Text('Accepter'),
-            ),
-            const SizedBox(height: 24),
-            Text('Pour ce compte',
+            Text('Invitations reçues',
                 style: Theme.of(context).textTheme.titleMedium),
             invitations.when(
               loading: () => const Padding(
@@ -93,7 +74,11 @@ class _InvitationCenterScreenState
               error: (_, __) => const ListTile(
                   leading: Icon(Icons.error_outline),
                   title: Text('Invitations indisponibles')),
-              data: (items) => Column(
+              data: (items) => items.isEmpty
+                  ? const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 16),
+                      child: Text('Rien de nouveau pour le moment.'))
+                  : Column(
                 children: items
                     .map((item) => ListTile(
                           leading: const Icon(Icons.badge_outlined),
@@ -105,6 +90,28 @@ class _InvitationCenterScreenState
                         ))
                     .toList(),
               ),
+            ),
+            const SizedBox(height: 24),
+            Text('J’ai un code d’invitation',
+                style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _tokenController,
+              autocorrect: false,
+              decoration: const InputDecoration(
+                labelText: 'Code d’invitation',
+                helperText:
+                    'Il doit avoir été envoyé à ce compte et être encore valable.',
+              ),
+            ),
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              onPressed: _accepting ? null : _accept,
+              icon: _accepting
+                  ? const SizedBox.square(
+                      dimension: 18, child: CircularProgressIndicator())
+                  : const Icon(Icons.verified_user_outlined),
+              label: const Text('Accepter'),
             ),
           ],
         ),

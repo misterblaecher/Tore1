@@ -32,6 +32,12 @@ type EntryStatsOut = {
   last_hour: number
 }
 
+const ADMIN_LINKS = [
+  ['/admin/users', 'Utilisateurs'],
+  ['/admin/audit', 'Journal global'],
+  ['/admin/flags', 'Interrupteurs globaux'],
+] as const
+
 export default function Dashboard() {
   const [bar, setBar] = useState<BarOut | null>(null)
   const [events, setEvents] = useState<EventOut[]>([])
@@ -375,7 +381,7 @@ export default function Dashboard() {
             <Link to={`/audit/${selectedEventId}`} style={{ display: 'inline-block', padding: '10px 14px', borderRadius: 12, border: '1px solid rgba(255,200,120,0.45)', background: 'rgba(255,200,120,0.2)', color: '#fff', fontWeight: 800, textDecoration: 'none' }}>
               Audit Logs
             </Link>
-            <Link to={`/wifi-admin/${selectedEventId}`} style={{ display: 'inline-block', padding: '10px 14px', borderRadius: 12, border: '1px solid rgba(120,180,255,0.45)', background: 'rgba(120,180,255,0.2)', color: '#fff', fontWeight: 800, textDecoration: 'none' }}>
+            <Link to={`/orga/events/${selectedEventId}/wifi`} style={{ display: 'inline-block', padding: '10px 14px', borderRadius: 12, border: '1px solid rgba(120,180,255,0.45)', background: 'rgba(120,180,255,0.2)', color: '#fff', fontWeight: 800, textDecoration: 'none' }}>
               Wifi Admin
             </Link>
             <Link to={`/safety-admin/${selectedEventId}`} style={{ display: 'inline-block', padding: '10px 14px', borderRadius: 12, border: '1px solid rgba(180,255,120,0.45)', background: 'rgba(180,255,120,0.2)', color: '#fff', fontWeight: 800, textDecoration: 'none' }}>
@@ -391,6 +397,11 @@ export default function Dashboard() {
             Signalements et carte
           </Link>
         ) : null}
+        {hasGlobalAdmin() ? ADMIN_LINKS.map(([to, label]) => (
+          <Link key={to} to={to} style={{ display: 'inline-block', padding: '10px 14px', borderRadius: 12, border: '1px solid rgba(255,196,48,0.45)', background: 'rgba(255,196,48,0.2)', color: '#fff', fontWeight: 800, textDecoration: 'none' }}>
+            {label}
+          </Link>
+        )) : null}
         <Link
           to="/market-admin"
           style={{

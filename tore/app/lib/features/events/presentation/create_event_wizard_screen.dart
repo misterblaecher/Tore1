@@ -44,7 +44,7 @@ class _CreateEventWizardScreenState
     extends ConsumerState<CreateEventWizardScreen> {
   int _step = 0;
   bool _loading = false;
-  bool _publishNow = true;
+  bool _publishNow = false;
   String _hostType = 'user';
   String? _hostId;
   List<Map<String, dynamic>> _myOrgas = const [];
@@ -310,7 +310,9 @@ class _CreateEventWizardScreenState
                 Expanded(
                   child: ToreCTA(
                     label: _step == 4
-                        ? (_loading ? 'Création...' : 'Créer & continuer')
+                        ? (_loading
+                              ? 'Création...'
+                              : (_publishNow ? 'Publier' : 'Créer le brouillon'))
                         : 'Suivant',
                     onPressed: _loading
                         ? null

@@ -52,6 +52,8 @@ describe("Stats et comptabilité", () => {
     render(<EventComparison slug="cercle" />);
     expect(await screen.findByText("Bal")).toBeInTheDocument();
     expect(screen.getByText("55")).toBeInTheDocument();
+    // Inscrits et entrées sont deux chiffres distincts, jamais fondus en un seul.
+    expect(screen.getByText("40")).toBeInTheDocument();
     expect(screen.queryByText("Recettes")).not.toBeInTheDocument();
   });
 

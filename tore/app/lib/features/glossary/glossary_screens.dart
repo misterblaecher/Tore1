@@ -44,12 +44,23 @@ class _GlossaryHomeScreenState extends ConsumerState<GlossaryHomeScreen> {
                   .where((c) =>
                       c.name.toLowerCase().contains(_search.toLowerCase()))
                   .toList(growable: false);
+              if (data.data.isEmpty) {
+                return const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Text(
+                      'Aucun comité n’a encore publié son glossaire.',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                );
+              }
               return ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
                   TextField(
                       decoration: const InputDecoration(
-                          labelText: 'Rechercher un comité'),
+                          labelText: 'Filtrer par comité'),
                       onChanged: (v) => setState(() => _search = v)),
                   const SizedBox(height: 8),
                   if (data.cacheStatus.isCached)

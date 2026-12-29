@@ -88,6 +88,12 @@ function PublicStructure({ slug }: { slug: string }) {
 
   const { structure, events, members, albums, pages, documents = [], stats } = data;
   const hidden = new Set(structure.portal?.hidden_blocks ?? []);
+  // Chaque compteur suit la visibilité de son propre bloc, pas celle des statistiques.
+  const counters = ([
+    ["soirées à venir", data.visibility.events === "PUBLIC" ? events.length : null],
+    ["membres", stats?.operational.members ?? (data.visibility.members === "PUBLIC" ? members.length : null)],
+    ["albums publiés", data.visibility.albums === "PUBLIC" && !hidden.has("gallery") ? albums.length : null],
+  ] as [string, number | null][]).filter((entry): entry is [string, number] => entry[1] !== null);
   const websiteUrl = safeHttpUrl(structure.websiteUrl);
   const branding = resolveStructureBranding(structure.primaryColor, structure.secondaryColor);
   const brandStyle = {
@@ -111,7 +117,7 @@ function PublicStructure({ slug }: { slug: string }) {
           <div className="forum-public-hero__actions"><Link className="forum-button forum-button--primary" style={{ background: branding.primary, borderColor: branding.primary, color: branding.primaryText }} to={`/forum/structures/${structure.slug}/dashboard`}>Espace membre <ArrowRight size={16} /></Link>{structure.id ? <a className="forum-button forum-button--ghost" href={appStructureUrl(structure.id)}>Ouvrir dans l’app <ExternalLink size={15} /></a> : null}<StructureClaimAction structureId={structure.id} structureName={structure.name} /><ReportButton slug={structure.slug} targetType="STRUCTURE" targetId={structure.id} /></div>
         </section>
 
-        <div className="forum-public-stats"><div><strong>{stats?.operational.publicEvents ?? "Privé"}</strong><span>events publics</span></div><div><strong>{stats?.operational.members ?? "Privé"}</strong><span>membres visibles selon réglages</span></div><div><strong>{stats?.operational.publicAlbums ?? "Privé"}</strong><span>albums publiés</span></div></div>
+        {counters.length ? <div className="forum-public-stats">{counters.map(([label, value]) => <div key={label}><strong>{value}</strong><span>{label}</span></div>)}</div> : null}
 
         <section className="forum-public-grid">
           <div className="forum-card"><div className="forum-section-title"><div><span className="forum-eyebrow">Agenda</span><h2>Prochains événements</h2></div><CalendarDays size={20} /></div><div className="forum-list">{data.visibility.events === "PUBLIC" && events.length ? events.map((event) => <Link className="forum-row" key={event.id} to={forumEventPath(event)}><div><strong>{event.name}</strong><p>{formatDate(event.startsAt)}{event.venue || event.city ? ` · ${event.venue || event.city}` : ""}</p>{event.description ? <small>{event.description}</small> : null}</div><ArrowRight size={16} /></Link>) : <div className="forum-empty">Aucun événement public annoncé.</div>}</div></div>

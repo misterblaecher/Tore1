@@ -123,6 +123,25 @@ class _OrgaDetailScreenState extends ConsumerState<OrgaDetailScreen> {
               orgaPrimaryCtaLabel(joinMode: joinMode, status: status);
 
           Future<void> joinOrLeave() async {
+            if (status == MembershipStatus.active) {
+              final confirmed = await showDialog<bool>(
+                context: context,
+                builder: (dialogContext) => AlertDialog(
+                  title: const Text('Quitter cette structure ?'),
+                  content: const Text(
+                      'Tu perdras tes accès et ton rôle dans la structure.'),
+                  actions: [
+                    TextButton(
+                        onPressed: () => Navigator.pop(dialogContext, false),
+                        child: const Text('Annuler')),
+                    TextButton(
+                        onPressed: () => Navigator.pop(dialogContext, true),
+                        child: const Text('Quitter')),
+                  ],
+                ),
+              );
+              if (confirmed != true || !mounted) return;
+            }
             if (status == MembershipStatus.pending ||
                 status == MembershipStatus.active) {
               await api.orgaLeave(orgId: widget.orgId, idempotencyKey: _idem());
@@ -195,6 +214,9 @@ class _OrgaDetailScreenState extends ConsumerState<OrgaDetailScreen> {
               const SizedBox(height: 8),
               ToreCTA(
                   label: ctaLabel,
+                  style: status == MembershipStatus.active
+                      ? ToreCTAStyle.secondary
+                      : ToreCTAStyle.primary,
                   onPressed: writeAllowed ? joinOrLeave : null),
               if (!writeAllowed && writeReason != null)
                 Padding(
@@ -268,7 +290,7 @@ class _OrgaDetailScreenState extends ConsumerState<OrgaDetailScreen> {
                   child: Column(children: [
                     ToreListRow(
                         title: 'Créer un event',
-                        subtitle: 'Host = orga',
+                        subtitle: 'Organisé par la structure',
                         onTap: () async {
                           await Navigator.of(context).push(MaterialPageRoute(
                               builder: (_) => CreateEventWizardScreen(

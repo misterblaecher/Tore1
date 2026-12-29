@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ForumMarketPage from "@/pages/ForumMarket";
 import ForumPolymarketPage from "@/pages/ForumPolymarket";
+import { MarketManager } from "@/components/forum/MarketManager";
 import { ReadyMarkets } from "@/components/forum/ReadyMarkets";
 import { EventMarketsCard } from "@/components/forum/EventMarketsCard";
 import { apiFetch, ApiError } from "@/lib/api";
@@ -49,6 +50,18 @@ describe("Polymarket du Forum", () => {
     expect(path).toBe("/polymarket/markets/7/buy");
     expect(JSON.parse(String(init?.body))).toEqual({ side: "yes", amountTickets: 10 });
     expect((init?.headers as Record<string, string>)["Idempotency-Key"]).toBeTruthy();
+  });
+
+  it("offers no new market once the event is over, and says why", async () => {
+    vi.mocked(apiFetch).mockImplementation(async (path: string) => {
+      if (path.endsWith("/event-manager")) return { items: [{ id: 3, name: "Bal" }] };
+      if (path.endsWith("/settings")) return { canManage: true, isEnded: true, staffCanPlay: true, metrics: [] };
+      return { items: [row] };
+    });
+    render(<MemoryRouter><MarketManager slug="cercle" eventId={3} onSelect={() => undefined} /></MemoryRouter>);
+    expect(await screen.findByRole("heading", { name: "Soirée terminée" })).toBeInTheDocument();
+    expect(screen.queryByText("Nouveaux votes")).not.toBeInTheDocument();
+    expect(vi.mocked(apiFetch).mock.calls.some(([path]) => path.endsWith("/suggestions"))).toBe(false);
   });
 
   it("blocks a Pick above the balance", async () => {
